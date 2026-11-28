@@ -666,3 +666,12 @@ enum TogetherPlaybackPolicy {
         return true
     }
 }
+
+/// Where a TV that closed the player picks the party video back up: the last
+/// position the relay reported, moved forward by the time since if it was playing.
+enum TogetherRejoin {
+    static func startPositionMs(timelinePositionMs: Int64, playing: Bool, elapsedMs: Int64) -> Int64 {
+        let base = max(0, timelinePositionMs)
+        return playing ? base + max(0, elapsedMs) : base
+    }
+}

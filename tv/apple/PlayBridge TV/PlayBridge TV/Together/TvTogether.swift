@@ -54,6 +54,12 @@ final class TvTogether: ObservableObject {
     private var loadingItem: String?
     private var recentlyClearedItems: Set<String> = []
     private var attachment = TogetherPlayerAttachment()
+    /// The party's current video, kept so a TV that closed the player (for
+    /// example after an error) can rejoin it. Cleared when the party's video ends.
+    private var lastLoad: (item: TogetherItem, headers: [String: String])?
+    private var lastTimeline: (item: String, playing: Bool, positionMs: Int64, receivedAt: Date)?
+    /// True while the party has a video and this TV's player isn't showing it.
+    @Published private(set) var canRejoinVideo = false
     private var playerItem: String? { attachment.item }
     private var partyCommandHandler: ((TogetherPlayerCommand) -> Void)?
     private var noticeClearTask: Task<Void, Never>?
@@ -125,6 +131,9 @@ final class TvTogether: ObservableObject {
         client?.leave()
         state = .idle
         loadingItem = nil
+        lastLoad = nil
+        lastTimeline = nil
+        refreshCanRejoinVideo()
         recentlyClearedItems.removeAll()
         attachment.reset()
         partyCommandHandler = nil
@@ -161,11 +170,32 @@ final class TvTogether: ObservableObject {
         }
         attachment.attach(item: item, token: token)
         partyCommandHandler = handler
+        refreshCanRejoinVideo()
     }
 
     func detach(token: UUID) {
         guard attachment.detach(token: token) else { return }
         partyCommandHandler = nil
+        refreshCanRejoinVideo()
+    }
+
+    /// Reloads the party's current video at the party's current position.
+    func rejoinVideo() {
+        guard canRejoinVideo, let last = lastLoad else { return }
+        var startMs: Int64 = 0
+        if let t = lastTimeline, t.item == last.item.id {
+            startMs = TogetherRejoin.startPositionMs(
+                timelinePositionMs: t.positionMs,
+                playing: t.playing,
+                elapsedMs: Int64(Date().timeIntervalSince(t.receivedAt) * 1000)
+            )
+        }
+        load(item: last.item, headers: last.headers, startMs: startMs)
+    }
+
+    private func refreshCanRejoinVideo() {
+        let value = isInParty && lastLoad != nil && attachment.item == nil
+        if canRejoinVideo != value { canRejoinVideo = value }
     }
 
     func onOtherPlayback() {
@@ -292,6 +322,9 @@ final class TvTogether: ObservableObject {
                 clearActiveItem()
             }
 
+        case .timeline(let item, let playing, let positionMs, _):
+            lastTimeline = (item, playing, positionMs, Date())
+
         case .waiting(let members):
             let myID = me
             updateParty { party in
@@ -319,6 +352,8 @@ final class TvTogether: ObservableObject {
             noticeClearTask = nil
             room = nil
             loadingItem = nil
+            lastLoad = nil
+            lastTimeline = nil
             recentlyClearedItems.removeAll()
             attachment.reset()
             partyCommandHandler = nil
@@ -344,6 +379,7 @@ final class TvTogether: ObservableObject {
         default:
             break
         }
+        refreshCanRejoinVideo()
     }
 
     private func updateParty(_ change: (inout PartyState) -> Void) {
@@ -368,6 +404,8 @@ final class TvTogether: ObservableObject {
             recentlyClearedItems.insert(cleared)
         }
         loadingItem = nil
+        lastLoad = nil
+        lastTimeline = nil
         attachment.reset()
         updateParty { party in
             party.title = nil
@@ -395,6 +433,7 @@ final class TvTogether: ObservableObject {
 
         recentlyClearedItems.remove(item.id)
         loadingItem = item.id
+        lastLoad = (item, headers)
         var payload = Playbridge_PlayPayload()
         payload.url = url
         payload.title = item.title
