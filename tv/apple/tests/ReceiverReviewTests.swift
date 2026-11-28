@@ -3445,6 +3445,11 @@ private func runDevice6FocusAndHomeTests() {
     assert(TogetherStepFocusTarget.target(isAvailable: true, stepKey: "code") == .cancelCode)
     assert(TogetherStepFocusTarget.target(isAvailable: true, stepKey: "invited") == .joinInvite)
     assert(TogetherStepFocusTarget.target(isAvailable: true, stepKey: "inParty") == .leaveParty)
+    assert(TogetherStepFocusTarget.allCases.contains(.rejoinVideo))
+    // Rejoin: a playing party carries on from the last timeline plus the time since.
+    assert(TogetherRejoin.startPositionMs(timelinePositionMs: 60_000, playing: true, elapsedMs: 5_000) == 65_000)
+    assert(TogetherRejoin.startPositionMs(timelinePositionMs: 60_000, playing: false, elapsedMs: 5_000) == 60_000)
+    assert(TogetherRejoin.startPositionMs(timelinePositionMs: -5, playing: true, elapsedMs: -9) == 0)
     assert(TogetherStepFocusTarget.target(isAvailable: true, stepKey: "ended") == .endedOk)
     assert(TogetherStepFocusTarget.target(isAvailable: false, stepKey: "idle") == .unavailableBack)
     assert(TogetherStepFocusTarget.target(isAvailable: false, stepKey: "invited") == .unavailableBack)

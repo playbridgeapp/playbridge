@@ -319,12 +319,22 @@ struct WatchTogetherView: View {
                     .foregroundColor(colors.error)
             }
 
-            TvPillButton(
-                title: "Leave party",
-                tone: .app,
-                focusID: stepFocusIDs[.leaveParty],
-                action: { together.leave() }
-            )
+            HStack(spacing: TvSpacing.m) {
+                if together.canRejoinVideo {
+                    TvPillButton(
+                        title: "Rejoin video",
+                        tone: .app,
+                        focusID: stepFocusIDs[.rejoinVideo],
+                        action: { together.rejoinVideo() }
+                    )
+                }
+                TvPillButton(
+                    title: "Leave party",
+                    tone: .app,
+                    focusID: stepFocusIDs[.leaveParty],
+                    action: { together.leave() }
+                )
+            }
         }
     }
 
