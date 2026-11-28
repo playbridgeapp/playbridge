@@ -30,6 +30,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Unanswered casts**: Every play request with a request id now gets an answer: an unreadable cast, a full command queue or a player that couldn't open is reported to the phone instead of being dropped silently.
 - **Native crash**: The built-in proxy no longer frees its native handle while it's still being polled, which crashed some TVs.
 - **Seeking with a desktop host**: Browser-only headers such as `Range` are no longer passed to the player.
+- **Watch party after a failed video**: If a party video fails, the party screen now offers **Rejoin video**, which reloads the video at the party's current position, instead of only Leave party.
 
 ## Player [0.16.0] — 2026-10-31 (versionCode 232)
 

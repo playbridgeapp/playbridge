@@ -19,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Compressed HLS playlists in mpv**: Sites that serve gzip-compressed playlists play with video and a normal seek bar instead of audio only.
 - **Memory growth in long website casts**: Playing a long video from a website no longer makes the app use more and more memory until the system closes it after an hour or so.
 - **Audio dropouts with surround sound**: 5.1 audio no longer cuts out for a moment now and then. On an HDMI connection that supports eight channels, surround soundtracks are sent to the TV as 7.1.
+- **Watch party after a failed video**: If a party video fails and you close the error, the party screen now offers **Rejoin video**, which reloads the video at the party's current position, instead of only Leave party.
 
 ## [0.16.0] — 2026-10-31 (build 11)
 
