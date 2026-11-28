@@ -20,8 +20,8 @@ struct WatchTogetherScreen: View {
                         BusyPartySection(message: "Connecting…")
                     case .gettingCode:
                         BusyPartySection(message: "Getting a code…")
-                    case .code(let code, let qrSize, let qrModules, let expiresAtMs):
-                        ShowCodeSection(code: code, qrSize: qrSize, qrModules: qrModules, expiresAtMs: expiresAtMs)
+                    case .code(let code, _, _, let expiresAtMs):
+                        ShowCodeSection(code: code, expiresAtMs: expiresAtMs)
                     case .invited(let from, let relay):
                         InvitedSection(from: from, relay: relay)
                     case .ended(let message):
@@ -215,7 +215,7 @@ private struct StartPartySection: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(WatchTogetherLinks.invite(inviteInput) == nil)
                 } else {
-                    Text("Show a 6-character code and QR code on this screen. Someone already in the party enters your code under Add a device.")
+                    Text("Show a 6-character code on this screen. Someone already in the party enters your code under Add a device.")
                         .font(Theme.font(.subheadline))
                         .foregroundStyle(Theme.onSurfaceVariant)
                     Button {
@@ -305,8 +305,6 @@ private struct StartPartySection: View {
 
 private struct ShowCodeSection: View {
     let code: String
-    let qrSize: Int
-    let qrModules: String
     let expiresAtMs: Int64
     @EnvironmentObject private var together: PhoneTogether
 
@@ -317,12 +315,7 @@ private struct ShowCodeSection: View {
                     .font(.system(.largeTitle, design: .monospaced).weight(.bold))
                     .foregroundStyle(Theme.primary)
                     .accessibilityLabel("Party code \(code)")
-                if qrSize > 0, !qrModules.isEmpty {
-                    TogetherQRView(size: qrSize, modules: qrModules)
-                        .frame(width: 196, height: 196)
-                        .accessibilityHidden(true)
-                }
-                Text("Ask someone in the party to open Add a device and enter this code or scan it.")
+                Text("Ask someone in the party to open Add a device and enter this code.")
                     .font(Theme.font(.subheadline))
                     .foregroundStyle(Theme.onSurfaceVariant)
                     .multilineTextAlignment(.center)
@@ -331,35 +324,6 @@ private struct ShowCodeSection: View {
             }
             .frame(maxWidth: .infinity)
         }
-    }
-}
-
-private struct TogetherQRView: View {
-    let size: Int
-    let modules: String
-
-    var body: some View {
-        Canvas { context, canvasSize in
-            context.fill(Path(CGRect(origin: .zero, size: canvasSize)), with: .color(.white))
-            guard size > 0, modules.count >= size * size else { return }
-            let inset: CGFloat = 12
-            let cell = (min(canvasSize.width, canvasSize.height) - inset * 2) / CGFloat(size)
-            let chars = Array(modules)
-            for row in 0..<size {
-                for col in 0..<size {
-                    if chars[row * size + col] == "1" {
-                        let rect = CGRect(
-                            x: inset + CGFloat(col) * cell,
-                            y: inset + CGFloat(row) * cell,
-                            width: ceil(cell),
-                            height: ceil(cell)
-                        )
-                        context.fill(Path(rect), with: .color(.black))
-                    }
-                }
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 }
 

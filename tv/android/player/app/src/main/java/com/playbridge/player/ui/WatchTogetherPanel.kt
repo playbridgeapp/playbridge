@@ -244,14 +244,6 @@ private fun CodeView(code: TvTogether.State.Code, focus: FocusRequester) {
             CodeExpiry(code.expiresAtMs)
             PillButton("Cancel", { TvTogether.cancelPairing() }, Modifier.focusRequester(focus))
         }
-        Column(
-            Modifier.width(380.dp).background(colors.container, TvRadius.cardShape).padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            QrCode(code.qrSize, code.qrModules, displaySize = 248.dp)
-            Text("Or scan it from the party screen", style = TvText.value.copy(fontSize = 18.sp), color = colors.onSurface)
-        }
     }
 }
 
@@ -412,27 +404,6 @@ private fun PairingServiceDialog(initial: String, onDismiss: () -> Unit, onSave:
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(TvSpacing.m, Alignment.End)) {
                 PillButton("Cancel", onDismiss, style = PillStyle.Secondary)
                 PillButton("Save", { onSave(draft) })
-            }
-        }
-    }
-}
-
-/** Draws [modules] ([width] rows of `1` dark, `0` light) with a white quiet zone. */
-@Composable
-private fun QrCode(width: Int, modules: String, displaySize: Dp) {
-    if (width <= 0 || modules.length != width * width) return
-    Canvas(
-        modifier = Modifier
-            .size(displaySize)
-            .background(Color.White, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .padding(12.dp),
-    ) {
-        val cell = size.minDimension / width
-        for (row in 0 until width) {
-            for (column in 0 until width) {
-                if (modules[row * width + column] == '1') {
-                    drawRect(Color.Black, Offset(column * cell, row * cell), Size(cell, cell))
-                }
             }
         }
     }
