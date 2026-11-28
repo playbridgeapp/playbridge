@@ -12,7 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Bookmarks**: Bookmark any cast from the player, including private casts. A bookmark without artwork gets a frame from the video. Long-press a bookmark to resume, start over or remove it.
 - **Redesigned player**: Left/Right show a seek strip and seek once you stop pressing. OK, Up or Down open the control row; Subtitles, Audio, More, Queue and Chapters open as panels on the right. Pre-play offers Resume or Start over when there's a saved place.
 - **Phone confirmations**: "Paused from <phone>", a seek strip with the phone's name, and cards for subtitle, audio, speed, subtitle timing and queue changes. They don't open the controls or take focus.
-- **Watch Together**: Join a party with the code or QR code shown on the TV, or be added by a paired phone. The TV follows the party's play, pause, seek and stop, returns to the party screen when a video stops or ends, and never saves party videos in history. Back or Home leaves the party.
+- **Watch Together**: Join a party with the code shown on the TV, or be added by a paired phone. The TV follows the party's play, pause, seek and stop, returns to the party screen when a video stops or ends, and never saves party videos in history. Back or Home leaves the party.
 - **Subtitle style**: Size, background, edge, font and restyling of styled (ASS) subtitles, from TV Settings → Subtitles or from a paired phone. Applies live to mpv, ExoPlayer and the subtitle overlay, with real fonts for non-Latin scripts in mpv.
 - **Custom subtitle fonts**: A paired phone can install up to five fonts (30 MB in all). Choose between them in TV Settings → Subtitle Font.
 

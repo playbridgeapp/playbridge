@@ -8,7 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 > **Works best together**: Watch Together, the TV's subtitle style and custom fonts need PlayBridge 0.17.0 on the TV or desktop. Everyone in a party should use 0.17.0.
 
 ### Added
-- **Watch Together**: Start or join a party from the Dashboard and watch in step with other phones, TVs and computers. Share an invite link (it opens the app, also from the TV's QR code) or join with a code, add your TV or desktop, and play, pause, seek or stop for everyone. The host decides who can change the video. Party videos aren't saved in history.
+- **Watch Together**: Start or join a party from the Dashboard and watch in step with other phones, TVs and computers. Share an invite link (it opens the app) or join with a code, add your TV or desktop, and play, pause, seek or stop for everyone. The host decides who can change the video. Party videos aren't saved in history.
 - **Watch party as a cast target**: While the party is selected in Play on, casts from the cast sheet, browser, Playlists, collections and history go to the party, the rest of a playlist goes to Up next, and bridged apps run their session in the party.
 - **Recent parties**: Parties you start or join are kept in this iPhone's Keychain until they end. Rejoin as host, rejoin, or swipe to remove.
 - **AVPlayer phone player**: Settings → Phone player → Player: **mpv first** (default), **AVPlayer first** or **mpv only**. A video the first engine can't play moves to the other once, with **Switch back**. AVPlayer only takes HLS, MP4, M4V, MOV and audio.
