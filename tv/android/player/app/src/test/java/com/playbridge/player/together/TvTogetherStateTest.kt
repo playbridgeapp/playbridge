@@ -104,4 +104,11 @@ class TvTogetherStateTest {
         assertTrue(ui.members[0].isHost)
         assertFalse(ui.members[1].isHost)
     }
+
+    @Test
+    fun `rejoin carries on from the last timeline plus the time since when it was playing`() {
+        assertEquals(65_000L, partyRejoinStartMs(timelinePositionMs = 60_000, playing = true, elapsedMs = 5_000))
+        assertEquals(60_000L, partyRejoinStartMs(timelinePositionMs = 60_000, playing = false, elapsedMs = 5_000))
+        assertEquals(0L, partyRejoinStartMs(timelinePositionMs = -5, playing = true, elapsedMs = -9))
+    }
 }

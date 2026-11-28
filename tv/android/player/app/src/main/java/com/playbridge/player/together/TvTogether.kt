@@ -83,6 +83,14 @@ object TvTogether {
     private var playerItem: String? = null
     /** The item the room last asked this TV to load. */
     private var loadingItem: String? = null
+    /** The party's current video, kept so a TV that closed the player can rejoin it. */
+    private var lastLoad: TogetherPlayerCommand.Load? = null
+    private var lastTimeline: SavedTimeline? = null
+    private val mutableCanRejoinVideo = MutableStateFlow(false)
+    /** True while the party has a video and this TV's player isn't showing it. */
+    val canRejoinVideo: StateFlow<Boolean> = mutableCanRejoinVideo.asStateFlow()
+
+    private class SavedTimeline(val item: String, val playing: Boolean, val positionMs: Long, val receivedAtMs: Long)
 
     fun pairingUrl(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -151,6 +159,7 @@ object TvTogether {
         client?.leave()
         mutableState.value = State.Idle
         loadingItem = null
+        forgetVideo()
     }
 
     fun isInParty(): Boolean = state.value is State.InParty
@@ -165,13 +174,38 @@ object TvTogether {
         }
         player = partyPlayer
         playerItem = item
+        refreshCanRejoinVideo()
     }
 
     fun detach(partyPlayer: PartyPlayer) {
         if (player === partyPlayer) {
             player = null
             playerItem = null
+            refreshCanRejoinVideo()
         }
+    }
+
+    /** Reloads the party's current video at the party's current position. */
+    fun rejoinVideo() {
+        val last = lastLoad ?: return
+        if (!mutableCanRejoinVideo.value) return
+        val timeline = lastTimeline?.takeIf { it.item == last.item.id }
+        val startMs = if (timeline == null) 0L else partyRejoinStartMs(
+            timelinePositionMs = timeline.positionMs,
+            playing = timeline.playing,
+            elapsedMs = System.currentTimeMillis() - timeline.receivedAtMs,
+        )
+        load(last.copy(startMs = startMs))
+    }
+
+    private fun forgetVideo() {
+        lastLoad = null
+        lastTimeline = null
+        refreshCanRejoinVideo()
+    }
+
+    private fun refreshCanRejoinVideo() {
+        mutableCanRejoinVideo.value = isInParty() && lastLoad != null && playerItem == null
     }
 
     /** The player started something that isn't the party's video: leave the party. */
@@ -206,7 +240,7 @@ object TvTogether {
         return try {
             TogetherClient(RustTogetherBoundary(), scope).also { created ->
                 client = created
-                scope.launch { created.events.collect(::onEvent) }
+                scope.launch { created.events.collect { onEvent(it); refreshCanRejoinVideo() } }
             }
         } catch (error: Throwable) {
             FileLogger.e(TAG, "Watch Together unavailable: ${error.javaClass.simpleName}")
@@ -237,6 +271,8 @@ object TvTogether {
             TogetherEvent.VideoCleared -> clearActiveItem()
             is TogetherEvent.Ended ->
                 if (loadingItem == event.item || playerItem == event.item) clearActiveItem()
+            is TogetherEvent.Timeline ->
+                lastTimeline = SavedTimeline(event.item, event.playing, event.positionMs, System.currentTimeMillis())
             is TogetherEvent.Waiting -> updateParty { it.withWaiting(event.members, me) }
             is TogetherEvent.Warning -> updateParty { it.copy(notice = event.message) }
             is TogetherEvent.Player -> onPlayerCommand(event.command)
@@ -256,6 +292,7 @@ object TvTogether {
                 if (event.roomId.isNotEmpty() && event.roomId != room) return
                 room = null
                 loadingItem = null
+                forgetVideo()
                 if (state.value is State.InParty) {
                     mutableState.value = when (event.reason) {
                         TogetherStop.Left -> State.Idle
@@ -280,6 +317,7 @@ object TvTogether {
 
     private fun clearActiveItem() {
         loadingItem = null
+        forgetVideo()
         updateParty { it.copy(title = null, waitingFor = emptyList(), notice = null) }
         val target = player ?: return
         main.post { target.applyPartyCommand(TogetherPlayerCommand.Clear) }
@@ -292,6 +330,7 @@ object TvTogether {
         }
         if (command is TogetherPlayerCommand.Clear) {
             loadingItem = null
+            forgetVideo()
         }
         val target = player ?: return
         main.post { target.applyPartyCommand(command) }
@@ -307,6 +346,7 @@ object TvTogether {
             }
         }
         loadingItem = item.id
+        lastLoad = command
         val payload = PlaylistPayload(
             items = listOf(
                 PlayPayload(
@@ -333,4 +373,13 @@ object TvTogether {
             ?: android.os.Build.MODEL
             ?: "TV"
     }
+}
+
+/**
+ * Where a TV that closed the player picks the party video back up: the last position the
+ * room reported, moved forward by the time since if it was playing.
+ */
+fun partyRejoinStartMs(timelinePositionMs: Long, playing: Boolean, elapsedMs: Long): Long {
+    val base = timelinePositionMs.coerceAtLeast(0)
+    return if (playing) base + elapsedMs.coerceAtLeast(0) else base
 }

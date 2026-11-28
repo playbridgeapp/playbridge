@@ -613,7 +613,7 @@ class _StartViewState extends State<_StartView> {
             title: 'Add this computer from a phone',
             children: [
               const Text(
-                'Already in a party on your phone? Show a code here and enter or scan it there. Paired phones can add this computer without a code.',
+                'Already in a party on your phone? Show a code here and enter it there. Paired phones can add this computer without a code.',
                 style: TextStyle(height: 1.5, color: PbColors.textSecondary),
               ),
               const SizedBox(height: 12),
@@ -747,22 +747,6 @@ class _CodeView extends StatelessWidget {
         children: [
           const _PromptTitle('Add this computer from a phone'),
           const SizedBox(height: 16),
-          if (code.qrSize > 0 &&
-              code.qrModules.length == code.qrSize * code.qrSize) ...[
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.all(12),
-              child: SizedBox.square(
-                dimension: 160,
-                child: CustomPaint(
-                    painter: _QrPainter(code.qrSize, code.qrModules)),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
           Semantics(
             label: 'Code ${code.code}',
             child: ExcludeSemantics(
@@ -779,7 +763,7 @@ class _CodeView extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Text(
-            'In PlayBridge on your phone or computer, open Watch Together, choose Add a device, then scan or type this.',
+            'In PlayBridge on your phone or computer, open Watch Together, choose Add a device, then type this.',
             textAlign: TextAlign.center,
             style: TextStyle(height: 1.5, color: PbColors.textSecondary),
           ),
@@ -790,32 +774,6 @@ class _CodeView extends StatelessWidget {
               onPressed: onCancel),
         ],
       );
-}
-
-/// Draws a QR code from rows of `1` (dark) and `0`.
-class _QrPainter extends CustomPainter {
-  const _QrPainter(this.size, this.modules);
-
-  final int size;
-  final String modules;
-
-  @override
-  void paint(Canvas canvas, Size canvasSize) {
-    final cell = canvasSize.width / size;
-    final paint = Paint()..color = Colors.black;
-    for (var y = 0; y < size; y++) {
-      for (var x = 0; x < size; x++) {
-        if (modules.codeUnitAt(y * size + x) == 0x31) {
-          canvas.drawRect(
-              Rect.fromLTWH(x * cell, y * cell, cell + 0.5, cell + 0.5), paint);
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_QrPainter old) =>
-      old.size != size || old.modules != modules;
 }
 
 class _InvitedView extends StatelessWidget {

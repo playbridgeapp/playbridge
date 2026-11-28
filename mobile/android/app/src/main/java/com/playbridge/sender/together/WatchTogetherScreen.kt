@@ -376,10 +376,9 @@ private fun CodeView(code: PhoneTogether.State.Code) {
         ) {
             Text("Your code", style = MaterialTheme.typography.titleMedium)
             CodeBoxes(code.code)
-            QrCode(code.qrSize, code.qrModules, displaySize = 184.dp)
             Text(
                 "Ask someone in the party to open Watch together, go to Add a device, and " +
-                    "enter this code or scan it.",
+                    "enter this code.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -417,28 +416,6 @@ private fun CodeBoxes(code: String) {
                     ),
                     color = MaterialTheme.colorScheme.primary,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun QrCode(width: Int, modules: String, displaySize: Dp) {
-    if (width <= 0 || modules.length != width * width) return
-    Canvas(
-        modifier = Modifier
-            .size(displaySize)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
-            .padding(14.dp)
-            .semantics { contentDescription = "QR code for this phone's code" },
-    ) {
-        val cell = size.minDimension / width
-        for (row in 0 until width) {
-            for (column in 0 until width) {
-                if (modules[row * width + column] == '1') {
-                    drawRect(Color.Black, Offset(column * cell, row * cell), Size(cell, cell))
-                }
             }
         }
     }

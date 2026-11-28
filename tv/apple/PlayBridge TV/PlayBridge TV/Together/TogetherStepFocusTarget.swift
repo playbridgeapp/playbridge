@@ -7,6 +7,7 @@ enum TogetherStepFocusTarget: String, Hashable, CaseIterable {
     case cancelRegistering
     case cancelCode
     case joinInvite
+    case rejoinVideo
     case leaveParty
     case endedOk
 

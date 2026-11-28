@@ -112,8 +112,8 @@ struct WatchTogetherView: View {
                 )
             }
 
-        case .code(let code, let qrSize, let qrModules, let expiresAtMs):
-            codeView(code: code, qrSize: qrSize, qrModules: qrModules, expiresAtMs: expiresAtMs)
+        case .code(let code, _, _, let expiresAtMs):
+            codeView(code: code, expiresAtMs: expiresAtMs)
 
         case .invited(let from, let relay):
             HStack {
@@ -209,7 +209,7 @@ struct WatchTogetherView: View {
         }
     }
 
-    private func codeView(code: String, qrSize: Int, qrModules: String, expiresAtMs: Int64) -> some View {
+    private func codeView(code: String, expiresAtMs: Int64) -> some View {
         HStack(alignment: .center, spacing: TvScale.pt(56)) {
             VStack(alignment: .leading, spacing: TvScale.pt(26)) {
                 VStack(alignment: .leading, spacing: TvScale.pt(10)) {
@@ -243,21 +243,6 @@ struct WatchTogetherView: View {
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            VStack(spacing: TvScale.pt(18)) {
-                TogetherQrModulesView(width: qrSize, modules: qrModules)
-                    .frame(width: TvScale.pt(248), height: TvScale.pt(248))
-                Text("Or scan it from the party screen")
-                    .font(TvText.value)
-                    .foregroundColor(colors.onSurface)
-                    .multilineTextAlignment(.center)
-            }
-            .frame(width: TvScale.pt(380))
-            .padding(TvScale.pt(32))
-            .background(
-                RoundedRectangle(cornerRadius: TvRadius.card)
-                    .fill(colors.container)
-            )
         }
     }
 
@@ -334,12 +319,22 @@ struct WatchTogetherView: View {
                     .foregroundColor(colors.error)
             }
 
-            TvPillButton(
-                title: "Leave party",
-                tone: .app,
-                focusID: stepFocusIDs[.leaveParty],
-                action: { together.leave() }
-            )
+            HStack(spacing: TvSpacing.m) {
+                if together.canRejoinVideo {
+                    TvPillButton(
+                        title: "Rejoin video",
+                        tone: .app,
+                        focusID: stepFocusIDs[.rejoinVideo],
+                        action: { together.rejoinVideo() }
+                    )
+                }
+                TvPillButton(
+                    title: "Leave party",
+                    tone: .app,
+                    focusID: stepFocusIDs[.leaveParty],
+                    action: { together.leave() }
+                )
+            }
         }
     }
 
@@ -478,41 +473,6 @@ struct TogetherInviteCard: View {
         .background(
             RoundedRectangle(cornerRadius: TvRadius.card)
                 .fill(colors.container)
-        )
-    }
-}
-
-private struct TogetherQrModulesView: View {
-    let width: Int
-    let modules: String
-
-    var body: some View {
-        Canvas { context, size in
-            guard width > 0, modules.count == width * width else { return }
-            let inset = TvScale.pt(12)
-            let side = max(1, min(size.width, size.height) - inset * 2)
-            let cell = side / CGFloat(width)
-            let originX = (size.width - side) / 2
-            let originY = (size.height - side) / 2
-            let chars = Array(modules)
-
-            for row in 0..<width {
-                for col in 0..<width {
-                    if chars[row * width + col] == "1" {
-                        let rect = CGRect(
-                            x: originX + CGFloat(col) * cell,
-                            y: originY + CGFloat(row) * cell,
-                            width: ceil(cell),
-                            height: ceil(cell)
-                        )
-                        context.fill(Path(rect), with: .color(.black))
-                    }
-                }
-            }
-        }
-        .background(
-            RoundedRectangle(cornerRadius: TvScale.pt(12))
-                .fill(Color.white)
         )
     }
 }
