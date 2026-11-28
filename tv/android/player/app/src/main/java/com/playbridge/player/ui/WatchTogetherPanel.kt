@@ -361,7 +361,11 @@ private fun PartyView(party: TogetherPartyUi, focus: FocusRequester) {
             Text(waitingLabel(party.waitingFor), style = TvText.caption, color = colors.onSurfaceMuted)
         }
         party.notice?.let { Text(it, style = TvText.caption, color = colors.error) }
-        PillButton("Leave party", { TvTogether.leave() }, Modifier.focusRequester(focus))
+        val canRejoinVideo by TvTogether.canRejoinVideo.collectAsState()
+        Row(horizontalArrangement = Arrangement.spacedBy(TvSpacing.m)) {
+            if (canRejoinVideo) PillButton("Rejoin video", { TvTogether.rejoinVideo() })
+            PillButton("Leave party", { TvTogether.leave() }, Modifier.focusRequester(focus))
+        }
     }
 }
 
