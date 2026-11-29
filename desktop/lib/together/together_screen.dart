@@ -26,10 +26,35 @@ class TogetherScreen extends StatelessWidget {
         Positioned(
           top: 24,
           right: 24,
-          child: IconButton(
-            tooltip: 'Recent parties',
-            icon: const Icon(Icons.history, color: PbColors.textSecondary),
-            onPressed: () => _showSavedParties(context, together),
+          child: PopupMenuButton<String>(
+            tooltip: 'More',
+            icon: const Icon(Icons.more_vert, color: PbColors.textSecondary),
+            onSelected: (value) {
+              if (value == 'recent') {
+                _showSavedParties(context, together);
+              } else {
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                    SnackBar(content: Text(together.playDemo())));
+              }
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'recent',
+                child: ListTile(
+                  leading: Icon(Icons.history),
+                  title: Text('Recent parties'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'demo',
+                child: ListTile(
+                  leading: Icon(Icons.play_circle_outline),
+                  title: Text('Try a demo video'),
+                  subtitle: Text(
+                      'Big Buck Bunny © Blender Foundation | peach.blender.org'),
+                ),
+              ),
+            ],
           ),
         ),
       ]);

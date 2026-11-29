@@ -58,14 +58,24 @@ struct WatchTogetherScreen: View {
                 .font(Theme.font(.title2).weight(.semibold))
                 .foregroundStyle(Theme.onSurface)
             Spacer()
-            Button {
-                showSaved = true
+            Menu {
+                Button {
+                    showSaved = true
+                } label: {
+                    Label("Recent parties", systemImage: "clock.arrow.circlepath")
+                }
+                Button {
+                    together.playDemo()
+                } label: {
+                    Label("Try a demo video", systemImage: "play.circle")
+                    Text("Big Buck Bunny © Blender Foundation | peach.blender.org")
+                }
             } label: {
-                Image(systemName: "clock.arrow.circlepath")
+                Image(systemName: "ellipsis.circle")
                     .font(.title3)
                     .frame(width: 44, height: 44)
             }
-            .accessibilityLabel("Recent parties")
+            .accessibilityLabel("More")
             .foregroundStyle(Theme.onSurface)
         }
         .padding(.horizontal, 12)
