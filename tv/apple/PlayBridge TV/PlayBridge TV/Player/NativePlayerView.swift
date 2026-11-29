@@ -416,6 +416,8 @@ struct NativePlayerView: UIViewControllerRepresentable {
             if let initialTime {
                 playbackState.currentTime = initialTime
             }
+            seekHold = SeekBarHold()
+            seekHoldToken += 1
             let wasPreBuffering = controlsSuppressedByPreplay
             controlsSuppressedByPreplay = isPreBuffering
             playbackState.prebuffering = isPreBuffering
@@ -483,6 +485,12 @@ struct NativePlayerView: UIViewControllerRepresentable {
             playbackState.hasSidecarSubtitleOverlay = active
         }
 
+        /// After a seek, AVPlayer reports the old position until the seek finishes and then where it
+        /// really landed, which on HLS can be a few seconds before the target. Showing those makes
+        /// the seek bar go forward, back and forward again, so the bar stays on the target until
+        /// playback gets there. The reported position (phones, watch party) is always the real one.
+        private var seekHold = SeekBarHold()
+        private var seekHoldToken = 0
         private var timeObserver: Any?
         private var stallTimer: Timer?
         private var stallDetector = PlaybackStallDetector()
@@ -932,7 +940,8 @@ struct NativePlayerView: UIViewControllerRepresentable {
             let durRaw = player.currentItem?.duration.seconds ?? 0
             let dur = (itemLoaded && durRaw.isFinite && durRaw > 0) ? durRaw : 0
             let bufferedEndSeconds = bufferedEnd(player: player, position: pos)
-            playbackState.currentTime = pos
+            playbackState.currentTime = seekHold.displayedPosition(
+                actual: pos, paused: player.timeControlStatus == .paused, now: Date())
             playbackState.duration = dur
             if let buffered = bufferedEndSeconds, buffered.isFinite {
                 playbackState.bufferedTime = max(pos, buffered)
@@ -1440,7 +1449,16 @@ struct NativePlayerView: UIViewControllerRepresentable {
         private func seek(to seconds: Double) {
             stallDetector.reset()
             guard seconds.isFinite, seconds >= 0 else { return }
-            player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
+            seekHold.begin(target: seconds, now: Date())
+            seekHoldToken += 1
+            let token = seekHoldToken
+            player?.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) { [weak self] _ in
+                DispatchQueue.main.async {
+                    guard let self, token == self.seekHoldToken else { return }
+                    self.seekHold.finishSeek()
+                    self.broadcastStatus()
+                }
+            }
         }
 
         private func selectTrack(_ characteristic: AVMediaCharacteristic, id: String) {
