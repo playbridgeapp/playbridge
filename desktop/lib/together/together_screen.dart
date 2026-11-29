@@ -33,8 +33,8 @@ class TogetherScreen extends StatelessWidget {
               if (value == 'recent') {
                 _showSavedParties(context, together);
               } else {
-                ScaffoldMessenger.maybeOf(context)
-                    ?.showSnackBar(SnackBar(content: Text(together.playDemo())));
+                ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                    SnackBar(content: Text(together.playDemo())));
               }
             },
             itemBuilder: (context) => const [
