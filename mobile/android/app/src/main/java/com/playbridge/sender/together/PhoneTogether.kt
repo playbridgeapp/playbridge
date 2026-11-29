@@ -53,6 +53,11 @@ object PhoneTogether {
     const val SHARED_RELAY = "https://party.playbridge.app"
     const val DEFAULT_PAIRING = "https://pair.playbridge.app"
 
+    /** Big Buck Bunny (CC BY 3.0, © Blender Foundation | peach.blender.org), H.264 + AAC stereo. */
+    const val DEMO_VIDEO_URL =
+        "https://github.com/playbridgeapp/playbridge/releases/download/test-media/bbb-h264-aac-stereo.mp4"
+    const val DEMO_VIDEO_TITLE = "Big Buck Bunny"
+
     data class Member(val name: String, val kind: com.playbridge.shared.together.TogetherDeviceKind, val host: Boolean)
     data class Request(val id: String, val from: String, val title: String, val site: String?)
 
@@ -179,6 +184,23 @@ object PhoneTogether {
     fun isSharedRelay(context: Context): Boolean = relayUrl(context) == SHARED_RELAY
 
     fun isInParty(): Boolean = state.value is State.InParty
+
+    /**
+     * Plays the demo video for a quick "is it my setup or the app?" check. Only a host can start it;
+     * anyone else is told what to do instead.
+     */
+    fun playDemo(): Boolean {
+        val party = party()
+        if (party == null) {
+            toast("Start a watch party as host first, then try the demo video")
+            return false
+        }
+        if (!party.host) {
+            toast("Only the host can play the demo. Start your own party as host to try it")
+            return false
+        }
+        return playInParty(DEMO_VIDEO_URL, DEMO_VIDEO_TITLE, emptyMap(), emptyList(), null)
+    }
 
     fun isPartySelected(): Boolean = isInParty() && mutablePartyTargetSelected.value
 

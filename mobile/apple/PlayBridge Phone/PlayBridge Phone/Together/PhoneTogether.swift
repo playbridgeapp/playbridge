@@ -786,6 +786,26 @@ final class PhoneTogether: ObservableObject {
 
     // MARK: - Media & Playback Controls
 
+    /// Big Buck Bunny (CC BY 3.0, © Blender Foundation | peach.blender.org), H.264 + AAC stereo.
+    static let demoVideoURL =
+        "https://github.com/playbridgeapp/playbridge/releases/download/test-media/bbb-h264-aac-stereo.mp4"
+    static let demoVideoTitle = "Big Buck Bunny"
+
+    /// Plays the demo video for a quick "is it my setup or the app?" check. Only a host can start
+    /// it; anyone else is told what to do instead.
+    @discardableResult
+    func playDemo() -> Bool {
+        guard let party = currentParty else {
+            showToast("Start a watch party as host first, then try the demo video")
+            return false
+        }
+        guard party.host else {
+            showToast("Only the host can play the demo. Start your own party as host to try it")
+            return false
+        }
+        return playInParty(url: Self.demoVideoURL, title: Self.demoVideoTitle)
+    }
+
     /// Plays a video in the party: changes it when allowed, otherwise asks the host.
     /// `queueItems` (the rest of a playlist) go to Up next in order. `headers` may hold
     /// sign-in headers; only this phone's own devices get them.

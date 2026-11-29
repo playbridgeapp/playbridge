@@ -497,6 +497,26 @@ class DesktopTogether extends ChangeNotifier implements PartyControls {
     _client?.pairSend(pairingUrl, target.trim());
   }
 
+  /// Big Buck Bunny (CC BY 3.0, © Blender Foundation | peach.blender.org), H.264 + AAC stereo.
+  static const demoVideoUrl =
+      'https://github.com/playbridgeapp/playbridge/releases/download/test-media/bbb-h264-aac-stereo.mp4';
+  static const demoVideoTitle = 'Big Buck Bunny';
+
+  /// Plays the demo video for a quick "is it my setup or the app?" check. Only
+  /// a host can start it; anyone else is told what to do. Returns the message
+  /// for the caller to show.
+  String playDemo() {
+    final current = party;
+    if (current == null) {
+      return 'Start a watch party as host first, then try the demo video';
+    }
+    final selfHost = current.members[current.me]?.host ?? current.host;
+    if (!selfHost) {
+      return 'Only the host can play the demo. Start your own party as host to try it';
+    }
+    return shareVideo(url: demoVideoUrl, title: demoVideoTitle);
+  }
+
   /// Plays a video in the party: changes it when allowed, otherwise asks the
   /// host. [headers] may include sign-in headers; only this computer's own
   /// devices get them. Returns what happened, for the caller to show.
