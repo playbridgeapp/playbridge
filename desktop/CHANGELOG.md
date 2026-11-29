@@ -11,7 +11,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Bookmarks**: Replace Favorites. Bookmark any cast, including local files and private casts (B key). Cards show the cast's artwork or a frame from the video.
 - **Player**: One control row with Stop and Bookmark, side panels for subtitles and audio, queue and more, and Resume or Start over when there's a saved place. **Repeat this video** in the More panel (or the L key) loops the current video.
 - **Watch Together**: Start a party (on the shared relay or your own), join with a link, or show a code so a phone can add this computer. "Watch on this computer" plays along; play, pause, seek and stop from the keyboard, media keys, the extension or a phone go to the party. As host, add your connected TV or another TV by code, lock the party, choose who can change the video and answer requests.
-- **Recent parties**: Every party you start or join is kept in the system's secret store (Keychain, DPAPI or Secret Service) until it ends, at most 20. The history icon in Watch Together lists them with **Rejoin as host** or **Rejoin**, and **Remove**.
+- **Recent parties**: Every party you start or join is kept in the system's secret store (Keychain, DPAPI or Secret Service) until it ends, at most 20. The ⋮ menu in Watch Together lists them with **Rejoin as host** or **Rejoin**, and **Remove**.
+- **Try a demo video**: Watch Together's ⋮ menu has **Try a demo video**, a quick check that the app and your TV work. As host of a party it plays Big Buck Bunny for everyone; otherwise it tells you to start a party as host first.
 - **Failed cast notifications**: When a cast fails while the window is hidden or not focused, a system notification says why. When a TV refuses a cast, the desktop shows the reason.
 
 ### Changed
