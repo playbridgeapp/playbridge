@@ -80,6 +80,14 @@ An item is treated as a photo when its `contentType` starts with `image/`, or, w
 
 The host asks for more items with a `needitems` event whose `detail` is `{ requestId, count, afterIndex, afterItemId }`. `count` is the user's prefetch window (1–10) minus the items already queued after the current one, so a website never needs to hold more than ten items ahead. Only one request is open at a time. The host repeats it every 5 seconds until the website answers with `provideItems(requestId, { items, endOfList })`, and sends none while it waits for the receiver to confirm the queue or after `endOfList`. Supplying more than `count` items, or an id already used in the session, is rejected with `invalid_request`.
 
+### Media on a private network
+
+A website cast is played through the receiver's network policy, which refuses media on a private address (RFC 1918, CGNAT, ULA, `.local` names) unless the user approved that origin for the site. The page declares the origins it needs with `privateNetworkOrigins` on `play()`, `provideItems()`, `cast()` and `linkCast()`: bare `http` or `https` origins, at most 16, no path, query, credentials or wildcards, and not `localhost`. The page's own origin is not allowed implicitly, so a site served from the LAN lists itself.
+
+Declaring an origin asks for permission; it does not grant it. The phone host prompts once per site, remembers the answer and re-checks it on every later request, and a request with unapproved origins fails as a whole. A refused cast looks like a failed start on the receiver, whose log shows `local-network media permission is required`.
+
+**Known gap.** The browser extension currently validates `privateNetworkOrigins` but does not turn it into an approval and does not send it to the desktop receiver, so a page on a private address cannot cast its LAN media to a receiver from a desktop browser. Public HTTPS media is unaffected.
+
 ### Request limits
 
 Hosts validate every website request and reject it as a whole when any limit is exceeded. Item rejections use `invalid_request`; the session limit uses `resource_limit`. The error does not say which rule failed, so check requests against this table. The source of truth is `parseItems` and its constants in `mobile/android/.../browser/LinkedPageCastCoordinator.kt` and `PageCastRequest.swift` on iOS.
