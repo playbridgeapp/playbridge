@@ -126,14 +126,12 @@ is required`. Public HTTPS media is never affected.
   older `cast()` and `linkCast()` take the same field. Include the origin your
   own media API is served from, even when it is also the page's origin: the
   page's own origin is not allowed by default.
-- **The user approves once per site.** The phone host asks, remembers the
-  answer per site and re-checks it on later requests. Declaring an origin does
-  not approve it, and a request with unapproved origins fails as a whole.
-- **Known gap: the browser extension.** Today the extension validates the
-  field but does not turn it into an approval, and it does not forward it to the
-  desktop, so a page on a private address cannot cast its LAN media from a
-  desktop browser to a receiver. Serve the media from a public HTTPS origin, or
-  cast through a phone. Do not chase this in the app's code.
+- **The user approves once per site.** The host asks (a phone prompt, or a
+  window from the desktop browser extension), remembers the answer per site and
+  re-checks it on later requests. Declaring an origin does not approve it. Ask
+  from a user gesture: without one, or if the user says no, the request fails
+  with `not_allowed` (as a whole, on a phone). `provideItems()` has no gesture,
+  so declare every origin on the `play()` call that starts the session.
 - **Test it** with the real LAN address of the media server: `localhost` is
   rejected in `privateNetworkOrigins`, so it can't stand in for it.
 

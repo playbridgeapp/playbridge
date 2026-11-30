@@ -84,9 +84,7 @@ The host asks for more items with a `needitems` event whose `detail` is `{ reque
 
 A website cast is played through the receiver's network policy, which refuses media on a private address (RFC 1918, CGNAT, ULA, `.local` names) unless the user approved that origin for the site. The page declares the origins it needs with `privateNetworkOrigins` on `play()`, `provideItems()`, `cast()` and `linkCast()`: bare `http` or `https` origins, at most 16, no path, query, credentials or wildcards, and not `localhost`. The page's own origin is not allowed implicitly, so a site served from the LAN lists itself.
 
-Declaring an origin asks for permission; it does not grant it. The phone host prompts once per site, remembers the answer and re-checks it on every later request, and a request with unapproved origins fails as a whole. A refused cast looks like a failed start on the receiver, whose log shows `local-network media permission is required`.
-
-**Known gap.** The browser extension currently validates `privateNetworkOrigins` but does not turn it into an approval and does not send it to the desktop receiver, so a page on a private address cannot cast its LAN media to a receiver from a desktop browser. Public HTTPS media is unaffected.
+Declaring an origin asks for permission; it does not grant it. The host prompts once per site (a phone prompt, or a window from the desktop browser extension), remembers the answer and re-checks it on every later request. The prompt needs a user gesture, and a site the user has not allowed at all is never asked. Without a gesture, or if the user declines, the request fails with `not_allowed`. `provideItems()` has no gesture, so a page declares every origin it will need on the `play()` call. A refused cast looks like a failed start on the receiver, whose log shows `local-network media permission is required`.
 
 ### Request limits
 
