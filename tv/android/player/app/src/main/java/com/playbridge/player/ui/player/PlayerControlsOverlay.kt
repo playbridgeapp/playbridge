@@ -24,10 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -334,18 +337,58 @@ fun PlayerControlsOverlay(
 
         // PrePlay Overlay — deliberately above the spinner and subtitles: it must cover them
         // while the player pre-buffers a resume position underneath.
-        state.prePlayMetadata?.let { metadata ->
-            com.playbridge.player.preplay.PrePlayScreen(
-                metadata = metadata,
+        // The host clears the pre-play state when playback starts, so the last shown state is kept
+        // here for the screen to fade out with. Once the countdown has hit 0 the buttons would
+        // vanish a frame before the fade, so that last tick is not taken.
+        val prePlayMetadata = state.prePlayMetadata
+        val prePlayHeld = remember { arrayOfNulls<PrePlaySnapshot>(1) }
+        if (prePlayMetadata != null &&
+            !(state.prePlayCountdown == 0 && (prePlayHeld[0]?.countdown ?: 0) > 0)
+        ) {
+            prePlayHeld[0] = PrePlaySnapshot(
+                metadata = prePlayMetadata,
                 isLaunching = state.isPrePlayLaunching,
-                launchCountdown = state.prePlayCountdown,
-                onStartNow = onPrePlayStartNow,
-                onBack = onPrePlayBack,
+                countdown = state.prePlayCountdown,
                 resumePositionMs = state.prePlayResume?.positionMs,
                 resumeDurationMs = state.prePlayResume?.durationMs,
-                onStartOver = if (state.prePlayResume != null) onPrePlayStartOver else null,
-                choiceWindowSeconds = com.playbridge.player.preplay.PREPLAY_COUNTDOWN_SECONDS,
             )
+        }
+        val prePlayActive = prePlayMetadata != null
+        // Faded by the frame clock, not an animation spec: a spec runs at the system animator
+        // duration scale, which many TVs set to 0.5x or off, and the fade all but disappears.
+        var prePlayFade by remember { mutableFloatStateOf(1f) }
+        LaunchedEffect(prePlayActive) {
+            if (prePlayActive) {
+                prePlayFade = 1f
+            } else {
+                val start = withFrameNanos { it }
+                while (prePlayFade > 0f) {
+                    val progress = (withFrameNanos { it } - start) / (PRE_PLAY_FADE_OUT_MS * 1_000_000f)
+                    prePlayFade = 1f - progress.coerceIn(0f, 1f)
+                }
+            }
+        }
+        if (prePlayActive || prePlayFade > 0f) {
+            prePlayHeld[0]?.let { held ->
+                Box(Modifier.graphicsLayer { alpha = if (prePlayActive) 1f else prePlayFade }) {
+                    com.playbridge.player.preplay.PrePlayScreen(
+                        metadata = held.metadata,
+                        isLaunching = held.isLaunching,
+                        launchCountdown = held.countdown,
+                        // While fading out, a second press must not start playback again.
+                        onStartNow = if (prePlayActive) onPrePlayStartNow else ({}),
+                        onBack = onPrePlayBack,
+                        resumePositionMs = held.resumePositionMs,
+                        resumeDurationMs = held.resumeDurationMs,
+                        onStartOver = if (held.resumePositionMs != null) {
+                            if (prePlayActive) onPrePlayStartOver else ({})
+                        } else {
+                            null
+                        },
+                        choiceWindowSeconds = com.playbridge.player.preplay.PREPLAY_COUNTDOWN_SECONDS,
+                    )
+                }
+            }
         }
 
         if (stillWatchingState.isPrompting) {
@@ -562,3 +605,14 @@ private fun SubtitleOverlay(
 private const val BASE_SUBTITLE_TEXT_SIZE_SP = 30f
 private const val MIN_SUBTITLE_TEXT_SIZE_SP = 18f
 private const val SUBTITLE_TEXT_SIZE_STEP_SP = 2f
+
+/** How long the pre-play screen takes to fade out once playback starts. */
+private const val PRE_PLAY_FADE_OUT_MS = 500
+
+private class PrePlaySnapshot(
+    val metadata: playbridge.VisualMetadata,
+    val isLaunching: Boolean,
+    val countdown: Int,
+    val resumePositionMs: Long?,
+    val resumeDurationMs: Long?,
+)
