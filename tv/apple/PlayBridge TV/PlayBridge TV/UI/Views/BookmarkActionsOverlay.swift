@@ -10,6 +10,7 @@ struct BookmarkActionsOverlay: View {
     let onDismiss: () -> Void
 
     @Environment(\.tvColors) private var colors
+    @Environment(\.appRemoteDriver) private var appRemoteDriver
     @State private var resumeFocusID = AppFocusID()
 
     private var hasResume: Bool { item.resumePositionMs != nil }
@@ -35,33 +36,36 @@ struct BookmarkActionsOverlay: View {
                 .ignoresSafeArea()
                 .onTapGesture(perform: onDismiss)
 
-            TvSidePanel(
-                title: item.title ?? "Untitled Video",
-                tone: .app
-            ) {
-                HStack(spacing: TvScale.pt(14)) {
-                    Group {
-                        if let thumbnailURL, let uiImage = UIImage(contentsOfFile: thumbnailURL.path) {
-                            Image(uiImage: uiImage)
-                                .resizable()
-                                .aspectRatio(contentMode: .fill)
-                        } else {
-                            colors.tileBlue
-                                .overlay(
-                                    Image(systemName: "film")
-                                        .font(.system(size: TvScale.pt(18)))
-                                        .foregroundColor(colors.onTileBlue.opacity(0.75))
-                                )
-                        }
+            // No header: like Android TV, the panel opens with a large thumbnail, then the title.
+            TvSidePanel(title: "", tone: .app) {
+                Group {
+                    if let thumbnailURL, let uiImage = UIImage(contentsOfFile: thumbnailURL.path) {
+                        Image(uiImage: uiImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                    } else {
+                        colors.tileBlue
+                            .overlay(
+                                Image(systemName: "film")
+                                    .font(.system(size: TvScale.pt(36)))
+                                    .foregroundColor(colors.onTileBlue.opacity(0.75))
+                            )
                     }
-                    .frame(width: TvScale.pt(96), height: TvScale.pt(54))
-                    .clipShape(RoundedRectangle(cornerRadius: TvRadius.thumbSmall))
+                }
+                .frame(maxWidth: .infinity)
+                .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: TvRadius.thumbSmall))
 
+                VStack(alignment: .leading, spacing: TvScale.pt(4)) {
+                    Text(item.title ?? "Untitled Video")
+                        .font(TvText.panelTitle)
+                        .foregroundColor(colors.onSurface)
+                        .lineLimit(2)
                     if let subtitleText {
                         Text(subtitleText)
                             .font(TvText.small)
                             .foregroundColor(colors.onSurfaceMuted)
-                            .lineLimit(2)
+                            .lineLimit(1)
                     }
                 }
                 .padding(.bottom, TvScale.pt(8))
@@ -89,11 +93,12 @@ struct BookmarkActionsOverlay: View {
                     action: onRemove
                 )
             }
-            .frame(width: TvScale.pt(360))
-            .padding(.trailing, TvScale.pt(28))
-            .padding(.vertical, TvScale.pt(28))
         }
         .appRemoteScope(back: onDismiss, home: onDismiss, initialFocus: resumeFocusID)
         .onExitCommand(perform: onDismiss)
+        .onAppear {
+            // The tile that opened this panel holds focus until it is disabled; move it to the first action.
+            DispatchQueue.main.async { appRemoteDriver?.focus(resumeFocusID) }
+        }
     }
 }
