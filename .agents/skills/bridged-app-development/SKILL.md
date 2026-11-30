@@ -50,8 +50,10 @@ Serve `/.well-known/playbridge-app.json` from the site's origin:
 - Android Back walks the site's history, then leaves the app. Keep history
   meaningful: push entries for screens, replace them for filters.
 - External links open in a normal browser tab while the app keeps its place.
-- Without a bridge (a desktop browser, or an older host), keep a working web
-  player or a clear message. Don't make the site depend on PlayBridge.
+- Without a bridge (a browser with no PlayBridge extension, or an older host),
+  keep a working web player or a clear message. Don't make the site depend on
+  PlayBridge. A desktop browser with the extension and the desktop app does have
+  a bridge, with fewer calls than a phone: see *Desktop browsers* below.
 
 ## 3. Use the bridge
 
@@ -119,19 +121,21 @@ is silent in the page: the receiver reports a failed cast ("couldn't play",
 "TV didn't start playback"), and its log shows `local-network media permission
 is required`. Public HTTPS media is never affected.
 
-- **Declare the origins.** Add them to the request:
-  `play({ destinationId, items, privateNetworkOrigins: ['http://192.168.1.33:8000'] })`.
-  Entries are bare origins (scheme, host, port; no path, query, credentials or
-  wildcards), at most 16, and `localhost` is rejected. `provideItems()` and the
-  older `cast()` and `linkCast()` take the same field. Include the origin your
-  own media API is served from, even when it is also the page's origin: the
-  page's own origin is not allowed by default.
+- **Declare the origins.** Add them to the request that starts the session:
+  `play({ destinationId, items, privateNetworkOrigins: ['http://192.168.1.33:8000'] })`
+  on a phone, or `linkCast({ items, privateNetworkOrigins: [...] })` on a phone
+  or in a desktop browser. Entries are bare origins (scheme, host, port; no
+  path, query, credentials or wildcards), at most 16, and `localhost` is
+  rejected. `append()` and `provideItems()` take the same field. The legacy
+  `cast()` takes it on phones but ignores it in a desktop browser. Include the
+  origin your own media API is served from, even when it is also the page's
+  origin: the page's own origin is not allowed by default.
 - **The user approves once per site.** The host asks (a phone prompt, or a
   window from the desktop browser extension), remembers the answer per site and
   re-checks it on later requests. Declaring an origin does not approve it. Ask
   from a user gesture: without one, or if the user says no, the request fails
   with `not_allowed` (as a whole, on a phone). `provideItems()` has no gesture,
-  so declare every origin on the `play()` call that starts the session.
+  so declare every origin on the call that starts the session.
 - **Test it** with the real LAN address of the media server: `localhost` is
   rejected in `privateNetworkOrigins`, so it can't stand in for it.
 
@@ -161,6 +165,30 @@ session.addEventListener('ended', (e) => { /* release listeners, save final prog
 - `unlink()` hands control back to PlayBridge; playback may continue on the TV.
 - External receivers take single items and fewer subtitle formats; they never
   send `needitems`.
+
+### Desktop browsers (extension)
+
+A desktop browser with the PlayBridge extension gets `window.playbridge` once
+the desktop app is running. The page's code is the
+same, but the host reports fewer capabilities:
+`{ linkedCast: 1, explicitHeaders: 1, privateNetworkOriginPermission: 1, playback: 0 }`.
+
+- **Use `linkCast(payload)`.** It opens a linked session with the same
+  `needitems`, `provideItems()`, `replace()`, `append()`, `jump()` and
+  `unlink()` as on a phone. `play()`, `getPlaybackDestination()` and
+  `choosePlaybackDestination()` exist on the object but are not usable while
+  `capabilities.playback` is `0`. Feature-detect `playback` first, as above,
+  and fall back to `linkCast`. The destination is the one picked in the
+  extension or the desktop app, not chosen by the page.
+- **Don't use `cast(payload)` for anything that needs more than a URL.** On the
+  extension it sends only the first item's `url`, `headers`, `title` and
+  `contentType`: no `startPositionMs`, no `metadata` (so no pre-play) and no
+  `privateNetworkOrigins`. It also returns nothing.
+- **Consent works as on a phone,** in extension windows: the site is allowed
+  once from a user gesture, and the call fails with `not_allowed` otherwise.
+- **Check it with the extension build you changed.** An unpacked extension
+  keeps running the folder it was loaded from, so reload it from the newest
+  build, and reload the page: `window.playbridge` is missing otherwise.
 
 ### Older hosts
 
