@@ -90,9 +90,15 @@ Rules that hosts enforce:
   stream, `play()` rejects. Offer reconnecting or This device; never fall back
   to another device silently.
 - **Items** carry `id` and `url`, and optionally `title`, `contentType`,
-  `startPositionMs`, `headers`, `subtitleResources` and `metadata` (title,
-  year, poster and backdrop URLs, season, episode). Send only media URLs the
-  user is allowed to play.
+  `startPositionMs`, `headers`, `subtitleResources` and `metadata`. Send only
+  media URLs the user is allowed to play.
+- **Metadata keys are exact.** `title`, `year`, `overview`, `genres`,
+  `posterUrl`, `backdropUrl`, `logoUrl`, `season`, `episode` and
+  `episodeTitle`. Anything else (a bare `poster`, `image`, `thumbnail`) is
+  ignored. The receivers show the pre-play screen only when `metadata` has a
+  `backdropUrl` or `posterUrl`, and it draws the backdrop, with the title as
+  `logoUrl` (or as plain text without one). Send `backdropUrl` when you can.
+  Set `skipPreplay: true` on the request to go straight to playback.
 - **Stay inside the request limits** in the spec's *Request limits* table:
   ids of at most 128 characters (so not page URLs), 50 items per call, 200
   per session, and only allowlisted header names. A breach rejects the whole
@@ -103,6 +109,31 @@ Rules that hosts enforce:
 - Never send `progressWebhook`, at any level. Requests containing it fail.
 - `capabilities.localPlaybackOrientation === 1` allows
   `initialOrientation: 'auto' | 'portrait' | 'landscape'`, for This device only.
+
+### Media on a private network
+
+Playback of a website cast is checked by the receiver's network policy. A media
+URL on a private address (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, a `.local`
+name) is refused unless the user approved that origin for the site. The refusal
+is silent in the page: the receiver reports a failed cast ("couldn't play",
+"TV didn't start playback"), and its log shows `local-network media permission
+is required`. Public HTTPS media is never affected.
+
+- **Declare the origins.** Add them to the request:
+  `play({ destinationId, items, privateNetworkOrigins: ['http://192.168.1.33:8000'] })`.
+  Entries are bare origins (scheme, host, port; no path, query, credentials or
+  wildcards), at most 16, and `localhost` is rejected. `provideItems()` and the
+  older `cast()` and `linkCast()` take the same field. Include the origin your
+  own media API is served from, even when it is also the page's origin: the
+  page's own origin is not allowed by default.
+- **The user approves once per site.** The host asks (a phone prompt, or a
+  window from the desktop browser extension), remembers the answer per site and
+  re-checks it on later requests. Declaring an origin does not approve it. Ask
+  from a user gesture: without one, or if the user says no, the request fails
+  with `not_allowed` (as a whole, on a phone). `provideItems()` has no gesture,
+  so declare every origin on the `play()` call that starts the session.
+- **Test it** with the real LAN address of the media server: `localhost` is
+  rejected in `privateNetworkOrigins`, so it can't stand in for it.
 
 ### Linked sessions and queues
 
