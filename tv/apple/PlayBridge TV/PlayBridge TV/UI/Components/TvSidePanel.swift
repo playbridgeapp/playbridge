@@ -15,16 +15,18 @@ struct TvSidePanel<Content: View>: View {
         let muted = tone == .player ? TvPlayerColors.onSurfaceMuted : colors.onSurfaceMuted
 
         VStack(alignment: .leading, spacing: TvSpacing.l) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(TvText.panelTitle)
-                    .foregroundStyle(fg)
-                    .lineLimit(1)
-                Spacer()
-                if let trailingHeader, !trailingHeader.isEmpty {
-                    Text(trailingHeader)
-                        .font(TvText.value)
-                        .foregroundStyle(muted)
+            if !title.isEmpty {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title)
+                        .font(TvText.panelTitle)
+                        .foregroundStyle(fg)
+                        .lineLimit(1)
+                    Spacer()
+                    if let trailingHeader, !trailingHeader.isEmpty {
+                        Text(trailingHeader)
+                            .font(TvText.value)
+                            .foregroundStyle(muted)
+                    }
                 }
             }
 
@@ -35,6 +37,8 @@ struct TvSidePanel<Content: View>: View {
                 .padding(.vertical, TvSpacing.s)
                 .padding(.horizontal, TvScale.pt(6))
             }
+            // The focus ring of a row sits outside its frame; without this it is cut flat at the sides.
+            .scrollClipDisabled()
 
             if let footerText, !footerText.isEmpty {
                 Text(footerText)
