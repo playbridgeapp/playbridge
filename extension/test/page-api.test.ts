@@ -1371,3 +1371,175 @@ test("every runtime action sent by extension UI and content scripts has a backgr
     }
   }
 });
+
+test("Private network origins: declaring never approves, the user is asked once with a gesture, and the answer is kept", async (t) => {
+  const coord = new PageCoordinator();
+  t.after(() => coord.destroy());
+  const origin = "https://private-origins.example";
+  const lan = "http://192.168.1.33:8000";
+  const ensure = (requested: string[] | undefined, activation: boolean | null | undefined) =>
+    (coord as any).ensurePrivateOrigins(origin, requested, activation) as Promise<boolean>;
+
+  const asked: string[][] = [];
+  let answer = true;
+  coord.promptPrivateOrigins = async (_origin: string, origins: string[]) => {
+    asked.push(origins);
+    return answer;
+  };
+
+  // Nothing requested: no prompt, nothing to approve.
+  assert.equal(await ensure(undefined, true), true);
+  assert.equal(await ensure([], true), true);
+  assert.equal(asked.length, 0);
+
+  // A site the user has not allowed at all is never asked about private origins.
+  assert.equal(await ensure([lan], true), false);
+  assert.equal(asked.length, 0);
+  assert.deepEqual(await getApprovedPrivateOrigins(browser.storage.local, origin), []);
+
+  await approveOrigin(browser.storage.local, origin);
+
+  // Without a user gesture the request fails and nothing is stored.
+  for (const activation of [false, null, undefined]) {
+    assert.equal(await ensure([lan], activation), false);
+  }
+  assert.equal(asked.length, 0);
+  assert.deepEqual(await getApprovedPrivateOrigins(browser.storage.local, origin), []);
+
+  // Denied: nothing is stored.
+  answer = false;
+  assert.equal(await ensure([lan], true), false);
+  assert.deepEqual(asked, [[lan]]);
+  assert.deepEqual(await getApprovedPrivateOrigins(browser.storage.local, origin), []);
+
+  // Allowed: stored, and the next request does not ask again, even without a gesture.
+  answer = true;
+  assert.equal(await ensure([lan], true), true);
+  assert.deepEqual(await getApprovedPrivateOrigins(browser.storage.local, origin), [lan]);
+  assert.equal(await ensure([lan], null), true);
+  assert.equal(asked.length, 2);
+
+  // A new origin is asked about alone; the one already approved is not repeated.
+  const other = "http://10.0.0.2:9000";
+  assert.equal(await ensure([lan, other], true), true);
+  assert.deepEqual(asked[2], [other]);
+  assert.deepEqual((await getApprovedPrivateOrigins(browser.storage.local, origin)).sort(), [other, lan].sort());
+
+  // Revoking the site removes its private origins too.
+  await coord.revokeWebsiteConsent(origin);
+  assert.deepEqual(await getApprovedPrivateOrigins(browser.storage.local, origin), []);
+});
+
+test("Private network prompt: answered only from its own window, and closing the window denies", async (t) => {
+  const coord = new PageCoordinator();
+  t.after(() => coord.destroy());
+  const origin = "https://private-prompt.example";
+  let resolved: boolean | null = null;
+  (coord as any).pendingPrivatePrompts.set(origin, {
+    resolve: (allowed: boolean) => { resolved = allowed; },
+    windowId: 555,
+  });
+
+  const respond = (windowId: number | undefined, url = "chrome-extension://test/ui/page-access.html") => {
+    let reply: any = null;
+    handlePrivilegedRuntimeMessage(
+      { action: "pageAccessPrivateResponse", origin, allowed: true },
+      { url, tab: { id: 1, windowId } },
+      (value: any) => { reply = value; },
+      coord,
+    );
+    return reply;
+  };
+
+  // A web page, or another window, cannot answer.
+  assert.equal(respond(555, "https://evil.example/page"), null);
+  assert.equal(respond(999), null);
+  assert.equal(respond(undefined), null);
+  assert.equal(resolved, null);
+
+  // A consent answer does not settle a private-network prompt.
+  let consentReply: any = null;
+  handlePrivilegedRuntimeMessage(
+    { action: "pageAccessConsentResponse", origin, allowed: true },
+    { url: "chrome-extension://test/ui/page-access.html", tab: { id: 1, windowId: 555 } },
+    (value: any) => { consentReply = value; },
+    coord,
+  );
+  assert.equal(consentReply, null);
+  assert.equal(resolved, null);
+
+  assert.deepEqual(respond(555), { ok: true });
+  assert.equal(resolved, true);
+  assert.equal((coord as any).pendingPrivatePrompts.has(origin), false);
+});
+
+test("Private network origins: a linked open that needs approval fails without a gesture and reaches the bridge once approved", async (t) => {
+  bridge._resetStateForTesting();
+  t.after(() => bridge._resetStateForTesting());
+  const sent: any[] = [];
+  const bridgeListeners: Array<(msg: any) => void> = [];
+  bridge._setPortForTesting({
+    postMessage: (m: any) => {
+      sent.push(m);
+      if (m.bridgeRequestId) {
+        for (const fn of bridgeListeners) fn({ type: "linked_result", bridgeRequestId: m.bridgeRequestId, ok: true, sessionId: "s1" });
+      }
+    },
+    onMessage: { addListener: (fn: any) => bridgeListeners.push(fn) },
+    onDisconnect: { addListener: () => {} },
+  } as any);
+  for (const fn of bridgeListeners) {
+    fn({ type: "state", desktopConnected: true, capabilities: { linkedPlayback: 1 }, selection: { kind: "local" }, devices: [] });
+  }
+
+  const coord = new PageCoordinator();
+  t.after(() => coord.destroy());
+  const origin = "https://open-private.example";
+  const lan = "http://192.168.1.33:8000";
+  await approveOrigin(browser.storage.local, origin);
+  let prompts = 0;
+  coord.promptPrivateOrigins = async () => {
+    prompts++;
+    return true;
+  };
+
+  const posted: any[] = [];
+  const listeners: Array<(msg: any) => void> = [];
+  (coord as any).handlePagePortConnect({
+    name: "playbridge:page-api",
+    sender: { frameId: 0, url: `${origin}/app`, tab: { id: 31, url: `${origin}/app` } },
+    postMessage: (m: any) => posted.push(m),
+    onMessage: { addListener: (fn: any) => listeners.push(fn) },
+    onDisconnect: { addListener: () => {} },
+    disconnect: () => {},
+  });
+  const request = async (id: string, userActivation: boolean) => {
+    for (const fn of listeners) {
+      await fn({
+        type: "linked",
+        pageRequestId: id,
+        operation: "open",
+        payload: {
+          items: [{ id: "1", url: `${lan}/api/video/1/2` }],
+          privateNetworkOrigins: [lan],
+        },
+        userActivation,
+      });
+    }
+    await new Promise((r) => setImmediate(r));
+    return posted.find((m) => m.pageRequestId === id)?.response;
+  };
+
+  const denied = await request("no-gesture", false);
+  assert.equal(denied.ok, false);
+  assert.equal(denied.error, "not_allowed");
+  assert.equal(prompts, 0);
+  assert.equal(sent.some((m) => m.type === "linked_open"), false);
+
+  const allowed = await request("with-gesture", true);
+  assert.equal(allowed.ok, true);
+  assert.equal(prompts, 1);
+  const open = sent.find((m) => m.type === "linked_open");
+  assert.ok(open, "linked_open must reach the desktop");
+  assert.deepEqual(open.allowedPrivateOrigins, [lan]);
+});
