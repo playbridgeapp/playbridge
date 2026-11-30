@@ -590,64 +590,96 @@ void main() {
     QueueItem withArt({int? start}) => QueueItem(
           url: 'https://x/a.mp4',
           title: 'Caminandes 2',
-          overview: 'Koro the llama tries everything.',
-          year: '2013',
-          runtime: '2 min',
           startPositionMs: start,
         );
 
-    testWidgets('offers Resume and Start over with a saved place',
+    testWidgets('shows only the title, no buttons or hint while connecting',
+        (tester) async {
+      var started = 0;
+      await tester.pumpWidget(_app(PrePlayOverlay(
+        item: withArt(start: 72000),
+        ready: false,
+        onStart: () => started++,
+        onStartOver: () {},
+      )));
+      expect(find.text('Caminandes 2'), findsWidgets);
+      expect(find.textContaining('Resuming at'), findsNothing);
+      expect(find.text('Start over'), findsNothing);
+      // Select does nothing until the video is ready.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(started, 0);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('fills when ready and starts by itself when full',
+        (tester) async {
+      var started = 0;
+      Widget overlay(bool ready) => _app(PrePlayOverlay(
+            item: withArt(),
+            ready: ready,
+            onStart: () => started++,
+            countdownSeconds: 2,
+          ));
+      await tester.pumpWidget(overlay(false));
+      await tester.pumpWidget(overlay(true));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(seconds: 1));
+      expect(started, 0);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(started, 1);
+    });
+
+    testWidgets('Enter starts at once when ready', (tester) async {
+      var started = 0;
+      await tester.pumpWidget(_app(PrePlayOverlay(
+        item: withArt(),
+        ready: true,
+        onStart: () => started++,
+      )));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(started, 1);
+      await tester.pump(const Duration(seconds: 10));
+      expect(started, 1);
+    });
+
+    testWidgets('Down starts over with a saved place, and the hint says so',
         (tester) async {
       var started = 0, over = 0;
       await tester.pumpWidget(_app(PrePlayOverlay(
         item: withArt(start: 72000),
+        ready: true,
         onStart: () => started++,
         onStartOver: () => over++,
       )));
-      expect(find.text('Caminandes 2'), findsOneWidget);
-      expect(find.text('2013 · 2 min'), findsOneWidget);
-      expect(find.text('Resume from 1:12'), findsOneWidget);
-      expect(find.text('Resumes by itself in 7 seconds.'), findsOneWidget);
-      await tester.tap(find.text('Start over'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Resuming at 1:12. Press Down to start over'),
+          findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
       expect((started, over), (0, 1));
-      // The countdown stopped with it.
       await tester.pump(const Duration(seconds: 10));
-      expect(started, 0);
+      expect((started, over), (0, 1));
     });
 
-    testWidgets('Resume starts, and the countdown starts by itself',
+    testWidgets('without a saved place there is no hint and Down does nothing',
         (tester) async {
-      var started = 0;
-      await tester.pumpWidget(_app(PrePlayOverlay(
-        item: withArt(start: 3725000),
-        onStart: () => started++,
-        onStartOver: () {},
-        countdownSeconds: 2,
-      )));
-      expect(find.text('Resume from 1:02:05'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Resumes by itself in 1 second.'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 1));
-      expect(started, 1);
-    });
-
-    testWidgets('without a saved place there is one Play button',
-        (tester) async {
-      var started = 0;
+      var started = 0, over = 0;
       await tester.pumpWidget(_app(PrePlayOverlay(
         item: withArt(),
+        ready: true,
         onStart: () => started++,
-        onStartOver: () {},
+        onStartOver: () => over++,
       )));
-      expect(find.text('Start over'), findsNothing);
-      expect(find.textContaining('Resume'), findsNothing);
-      expect(find.text('Starts by itself in 7 seconds.'), findsOneWidget);
-      await tester.tap(find.text('Play'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('Resuming at'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pump();
-      expect(started, 1);
-      await tester.pump(const Duration(seconds: 10));
-      expect(started, 1);
+      expect((started, over), (0, 0));
+      await tester.pumpWidget(const SizedBox());
     });
   });
 
