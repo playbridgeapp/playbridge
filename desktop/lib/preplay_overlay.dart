@@ -357,7 +357,8 @@ class _FillClipper extends CustomClipper<Rect> {
   final double fill;
 
   @override
-  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width * fill, size.height);
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * fill, size.height);
 
   @override
   bool shouldReclip(_FillClipper old) => old.fill != fill;
