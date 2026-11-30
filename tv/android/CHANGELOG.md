@@ -10,7 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 - **Redesigned app**: Home replaces the sidebar and Library, with readiness, the name phones see, the number of connected phones and a Bookmarks row. Settings is grouped into Playback, Subtitles, Skip, Phones, Appearance, About and Advanced, and adds "Clear watch history" (bookmarks are kept).
 - **Bookmarks**: Bookmark any cast from the player, including private casts. A bookmark without artwork gets a frame from the video. Long-press a bookmark to resume, start over or remove it.
-- **Redesigned player**: Left/Right show a seek strip and seek once you stop pressing. OK, Up or Down open the control row; Subtitles, Audio, More, Queue and Chapters open as panels on the right. Pre-play offers Resume or Start over when there's a saved place.
+- **Redesigned player**: Left/Right show a seek strip and seek once you stop pressing. OK, Up or Down open the control row; Subtitles, Audio, More, Queue and Chapters open as panels on the right.
 - **Phone confirmations**: "Paused from <phone>", a seek strip with the phone's name, and cards for subtitle, audio, speed, subtitle timing and queue changes. They don't open the controls or take focus.
 - **Watch Together**: Join a party with the code shown on the TV, or be added by a paired phone. The TV follows the party's play, pause, seek and stop, returns to the party screen when a video stops or ends, and never saves party videos in history. Back or Home leaves the party.
 - **Subtitle style**: Size, background, edge, font and restyling of styled (ASS) subtitles, from TV Settings → Subtitles or from a paired phone. Applies live to mpv, ExoPlayer and the subtitle overlay, with real fonts for non-Latin scripts in mpv.
@@ -22,6 +22,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Corner cards**: Pairing requests and update downloads appear as cards over the current screen instead of taking it over.
 - **Device name**: Home and Settings show the name phones see instead of the TV's model.
 - **mpv track list**: Cover-art tracks are skipped, and one malformed track no longer hides the whole list.
+- **Pre-play**: Shows the title over the full artwork, with nothing else on screen. The title pulses while the video connects, then fills from left to right as the countdown runs, and playback starts when it is full. OK starts at once, and with a saved place Down starts from the beginning. The title is the logo the sender passes, or plain text when there is none.
 
 ### Fixed
 - **Cut streams in mpv**: mpv reconnects when a server closes the connection early. If playback stops moving for 15 seconds, the TV reloads at the last good position, at most twice without progress and six times per video, then shows the error.
@@ -31,6 +32,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Native crash**: The built-in proxy no longer frees its native handle while it's still being polled, which crashed some TVs.
 - **Seeking with a desktop host**: Browser-only headers such as `Range` are no longer passed to the player.
 - **Watch party after a failed video**: If a party video fails, the party screen now offers **Rejoin video**, which reloads the video at the party's current position, instead of only Leave party.
+- **Sound before a cast starts**: The video's sound is no longer heard for a moment on the pre-play screen once it has buffered.
 
 ## Player [0.16.0] — 2026-10-31 (versionCode 232)
 
