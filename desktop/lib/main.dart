@@ -281,6 +281,11 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
   QueueItem? _prePlayItem;
   double? _prePlayPrevVolume;
 
+  /// The pre-play screen is lifting: it fades out over [_prePlayFade], then goes.
+  bool _prePlayLeaving = false;
+  Timer? _prePlayLeaveTimer;
+  static const _prePlayFade = Duration(milliseconds: 500);
+
   String _hostInfo = 'starting…';
   String? _serverError;
   String? _discoveryError;
@@ -757,16 +762,34 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
     }
     _prePlayPrevVolume ??= _player.volume;
     unawaited(_player.setVolume(0));
-    setState(() => _prePlayItem = item);
+    _prePlayLeaveTimer?.cancel();
+    setState(() {
+      _prePlayItem = item;
+      _prePlayLeaving = false;
+    });
   }
 
-  void _dismissPrePlay() {
+  void _dismissPrePlay({bool fade = true}) {
     final prev = _prePlayPrevVolume;
     _prePlayPrevVolume = null;
     if (prev != null) unawaited(_player.setVolume(prev));
-    if (_prePlayItem != null && mounted) {
-      setState(() => _prePlayItem = null);
+    if (_prePlayItem == null || !mounted) return;
+    _prePlayLeaveTimer?.cancel();
+    if (!fade) {
+      setState(() {
+        _prePlayItem = null;
+        _prePlayLeaving = false;
+      });
+      return;
     }
+    setState(() => _prePlayLeaving = true);
+    _prePlayLeaveTimer = Timer(_prePlayFade, () {
+      if (!mounted) return;
+      setState(() {
+        _prePlayItem = null;
+        _prePlayLeaving = false;
+      });
+    });
   }
 
   void _handlePlayerChange() {
@@ -786,7 +809,7 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
 
     // Falling edge: playback ended → leave video view.
     if (!hasMedia && _hadMedia) {
-      _dismissPrePlay();
+      _dismissPrePlay(fade: false);
       setState(() => _showingVideo = false);
     }
 
@@ -1285,6 +1308,7 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
 
   @override
   void dispose() {
+    _prePlayLeaveTimer?.cancel();
     _memoryDiagnostics.dispose();
     _osdTimer?.cancel();
     _dropPointer.dispose();
@@ -1812,16 +1836,29 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
                                               if (_showingVideo &&
                                                   _prePlayItem != null)
                                                 Positioned.fill(
-                                                  child: PrePlayOverlay(
-                                                    key: ValueKey(
-                                                        _prePlayItem!.url),
-                                                    item: _prePlayItem!,
-                                                    onStart: _dismissPrePlay,
-                                                    onStartOver: () {
-                                                      unawaited(_player
-                                                          .seek(Duration.zero));
-                                                      _dismissPrePlay();
-                                                    },
+                                                  child: IgnorePointer(
+                                                    ignoring: _prePlayLeaving,
+                                                    child: AnimatedOpacity(
+                                                      opacity: _prePlayLeaving
+                                                          ? 0
+                                                          : 1,
+                                                      duration: _prePlayFade,
+                                                      curve: Curves.easeOut,
+                                                      child: PrePlayOverlay(
+                                                        key: ValueKey(
+                                                            _prePlayItem!.url),
+                                                        item: _prePlayItem!,
+                                                        ready: _started,
+                                                        onStart:
+                                                            _dismissPrePlay,
+                                                        onStartOver: () {
+                                                          unawaited(_player
+                                                              .seek(Duration
+                                                                  .zero));
+                                                          _dismissPrePlay();
+                                                        },
+                                                      ),
+                                                    ),
                                                   ),
                                                 ),
                                               if (_mainDragging)
