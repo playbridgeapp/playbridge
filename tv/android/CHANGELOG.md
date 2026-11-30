@@ -23,6 +23,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Device name**: Home and Settings show the name phones see instead of the TV's model.
 - **mpv track list**: Cover-art tracks are skipped, and one malformed track no longer hides the whole list.
 - **Pre-play**: Shows the title over the full artwork, with nothing else on screen. The title pulses while the video connects, then fills from left to right as the countdown runs, and playback starts when it is full. OK starts at once, and with a saved place Down starts from the beginning. The title is the logo the sender passes, or plain text when there is none.
+- **Pre-play is opt-in**: The pre-play screen now appears only when the sender asks for it with `preplay` and the cast has artwork. Artwork alone, and single play commands, go straight to playback. A sender's skip-pre-play choice still wins.
 
 ### Fixed
 - **Cut streams in mpv**: mpv reconnects when a server closes the connection early. If playback stops moving for 15 seconds, the TV reloads at the last good position, at most twice without progress and six times per video, then shows the error.

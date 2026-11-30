@@ -27,6 +27,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **File uploads**: `<input type="file">` on web pages opens the system file picker.
 
 ### Changed
+- **Pre-play opt-in**: Website casts can pass `preplay: true` to ask the receiver for its pre-play screen. It is off unless asked, and `skipPreplay` still wins.
 - **Subtitles checked on detection**: Detected subtitles are checked and their language identified straight away; error pages and thumbnail sprites are hidden. The cast sheet lists your preferred language first and pre-ticks it when one is set. Ticked subtitles reach the phone player, and the phone player follows your preferred audio and subtitle languages.
 - **Settings by topic**: Settings is grouped into Phone player, TV, Audio & subtitles, Casting, Browser, Remote and General, each with a live summary.
 - **Edge handle**: The PlayBridge handle shows only in bridged apps. Drag it to either side and any height; the position is remembered, and it no longer triggers the Back gesture.

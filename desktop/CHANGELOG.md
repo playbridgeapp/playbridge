@@ -24,6 +24,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Tray menu**: Lists only devices that are available now.
 - **Controlled by**: While a website controls the player, its name and **Unlink** sit in the player's title row and hide with the controls, instead of a bar that stayed over the video.
 - **Pre-play**: Shows the title over the full artwork, with nothing else on screen. The title pulses while the video opens, then fills from left to right as the countdown runs, and playback starts when it is full. Enter, Space or a click starts at once, and with a saved place Down starts from the beginning. The title is the logo the sender passes, or plain text when there is none.
+- **Pre-play is opt-in**: The pre-play screen now appears only when the sender asks for it with `preplay` and the cast has artwork. Artwork alone, and single play commands, go straight to playback. A sender's skip-pre-play choice still wins.
 
 ### Fixed
 - **Long links in mpv**: Very long signed links (such as DASH from YouTube-style front ends) play through the proxy instead of failing with 403.

@@ -25,6 +25,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Camera uploads**: Websites can ask for a photo or video to upload.
 
 ### Changed
+- **Pre-play opt-in**: Website casts can pass `preplay: true` to ask the receiver for its pre-play screen. It is off unless asked, and `skipPreplay` still wins.
 - **Subtitles checked on detection**: Error pages and thumbnail sprites are hidden, your preferred language is listed first and pre-ticked, ticked subtitles reach the phone player, and casts send your preferred languages.
 - **Settings by topic**, each page with a live summary.
 - **Subtitles**: No more yellow style; ASS subtitles keep their own look unless restyling is on.
