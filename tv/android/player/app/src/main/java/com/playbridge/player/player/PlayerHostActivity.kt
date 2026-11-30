@@ -1746,7 +1746,11 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
             // A party video loads paused; the room starts everyone together.
             val recoveryResuming = activeRecoveryResumePlaying && stallPlaybackRequested
             activeRecoveryResumePlaying = false
-            if (partyItem == null || recoveryResuming) {
+            // The pre-play screen starts playback itself when its countdown ends. Playing here would
+            // arm the renderer, and the audio would be heard once buffering ends, before the READY
+            // event lets pre-play pause it.
+            val prePlayWaiting = controlsViewModel.controlsState.value.prePlayMetadata != null
+            if ((partyItem == null || recoveryResuming) && !prePlayWaiting) {
                 stallPlaybackRequested = true
                 pendingPlayingState = true
                 renderer.play(sessionId)
@@ -3412,7 +3416,7 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
             if (session?.sessionId != sessionId) return@launch
             controlsViewModel.setPrePlayCountdown(0)
             controlsViewModel.setPrePlay(null, clearOnlineSubs = false)
-            showTransition(R.string.player_starting, force = true)
+            showTransitionUnlessReady()
             stallPlaybackRequested = true
             pendingPlayingState = true
             runCatchingLogged(TAG, "Pre-play countdown play failed", ::logPlayerFailure) {
@@ -3421,12 +3425,28 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
         }
     }
 
+    /**
+     * "Starting playback…" when pre-play hands over to the video. If the renderer is already ready
+     * (pre-play waits for that), the paused first frame is on screen and the video resumes at once,
+     * so the dark overlay would only hide it for a moment. A real stall still shows the buffering
+     * spinner.
+     */
+    private fun showTransitionUnlessReady() {
+        val phase = sessionCoordinator.current().phase
+        if (phase == RendererSessionPhase.READY || phase == RendererSessionPhase.PLAYING) {
+            controlsViewModel.clearPlaybackTransition()
+            refreshKeepScreenOn()
+        } else {
+            showTransition(R.string.player_starting, force = true)
+        }
+    }
+
     private fun startPrePlayNow() {
         val currentSession = session ?: return
         cancelPrePlayCountdown()
         controlsViewModel.setPrePlayCountdown(0)
         controlsViewModel.setPrePlay(null, clearOnlineSubs = false)
-        showTransition(R.string.player_starting, force = true)
+        showTransitionUnlessReady()
         stallPlaybackRequested = true
         pendingPlayingState = true
         runCatchingLogged(TAG, "Pre-play skip play failed", ::logPlayerFailure) {
