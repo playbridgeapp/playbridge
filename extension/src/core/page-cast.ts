@@ -31,6 +31,7 @@ export type LinkedPageCastRequest = {
   startIndex: number;
   initialOrientation?: "auto" | "portrait" | "landscape";
   metadata?: Record<string, unknown>;
+  preplay?: boolean;
   skipPreplay?: boolean;
   privateNetworkOrigins?: string[];
 };
@@ -46,6 +47,7 @@ export type PageCastRequest = {
   items: PageCastItem[];
   startIndex: number;
   metadata?: Record<string, unknown>;
+  preplay?: boolean;
   skipPreplay?: boolean;
   privateNetworkOrigins?: string[];
 };
@@ -275,6 +277,7 @@ export function normalizePageCastPayload(payload: unknown): PageCastRequest | un
       : 0;
   const visualMetadata = source.metadata === undefined ? undefined : metadata(source.metadata);
   if (source.metadata !== undefined && !visualMetadata) return undefined;
+  if (source.preplay !== undefined && typeof source.preplay !== "boolean") return undefined;
   if (source.skipPreplay !== undefined && typeof source.skipPreplay !== "boolean") return undefined;
   const privateOrigins = privateNetworkOrigins(source.privateNetworkOrigins);
   if (source.privateNetworkOrigins !== undefined && !privateOrigins) return undefined;
@@ -282,6 +285,7 @@ export function normalizePageCastPayload(payload: unknown): PageCastRequest | un
     items: typedItems,
     startIndex: Math.max(0, Math.min(requestedIndex, typedItems.length - 1)),
     ...(visualMetadata ? { metadata: visualMetadata } : {}),
+    ...(source.preplay !== undefined ? { preplay: source.preplay } : {}),
     ...(source.skipPreplay !== undefined ? { skipPreplay: source.skipPreplay } : {}),
     ...(privateOrigins?.length ? { privateNetworkOrigins: privateOrigins } : {}),
   };
@@ -319,6 +323,7 @@ export function normalizeLinkedPageCastPayload(payload: unknown): LinkedPageCast
   if (initialOrientation !== undefined && initialOrientation !== "auto" && initialOrientation !== "portrait" && initialOrientation !== "landscape") return undefined;
   const visualMetadata = payload.metadata === undefined ? undefined : metadata(payload.metadata);
   if (payload.metadata !== undefined && !visualMetadata) return undefined;
+  if (payload.preplay !== undefined && typeof payload.preplay !== "boolean") return undefined;
   if (payload.skipPreplay !== undefined && typeof payload.skipPreplay !== "boolean") return undefined;
   const privateOrigins = privateNetworkOrigins(payload.privateNetworkOrigins);
   if (payload.privateNetworkOrigins !== undefined && !privateOrigins) return undefined;
@@ -327,6 +332,7 @@ export function normalizeLinkedPageCastPayload(payload: unknown): LinkedPageCast
     startIndex: requestedIndex,
     ...(initialOrientation !== undefined ? { initialOrientation } : {}),
     ...(visualMetadata ? { metadata: visualMetadata } : {}),
+    ...(payload.preplay !== undefined ? { preplay: payload.preplay } : {}),
     ...(payload.skipPreplay !== undefined ? { skipPreplay: payload.skipPreplay } : {}),
     ...(privateOrigins?.length ? { privateNetworkOrigins: privateOrigins } : {}),
   };

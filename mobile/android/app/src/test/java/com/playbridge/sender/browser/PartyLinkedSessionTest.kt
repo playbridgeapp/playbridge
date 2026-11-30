@@ -798,6 +798,7 @@ class PartyLinkedSessionTest {
         items = items,
         startIndex = startIndex,
         playlistMetadata = null,
+        preplay = false,
         skipPreplay = false,
         requestedPrivateOrigins = emptySet(),
         destinationId = destinationId,

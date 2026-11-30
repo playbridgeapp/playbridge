@@ -77,6 +77,21 @@ test("preserves an explicit pre-play preference", () => {
   }), undefined);
 });
 
+test("preserves and validates the pre-play opt-in", () => {
+  const items = [{ id: "song-1", url: "https://media.example/song.mp3" }];
+  assert.equal(normalizePageCastPayload({
+    url: "https://media.example/song.mp3",
+    preplay: true,
+  })?.preplay, true);
+  assert.equal(normalizeLinkedPageCastPayload({ items, preplay: true })?.preplay, true);
+  assert.equal(normalizeLinkedPageCastPayload({ items })?.preplay, undefined);
+  assert.equal(normalizePageCastPayload({
+    url: "https://media.example/song.mp3",
+    preplay: "yes",
+  }), undefined);
+  assert.equal(normalizeLinkedPageCastPayload({ items, preplay: 1 }), undefined);
+});
+
 test("preserves and validates the optional phone opening orientation", () => {
   const items = [{ id: "movie", url: "https://media.example/movie.mp4" }];
   for (const initialOrientation of ["auto", "portrait", "landscape"]) {

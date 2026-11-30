@@ -4,7 +4,10 @@ import com.playbridge.shared.protocol.createPlaylistCommandJson
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -37,11 +40,13 @@ class PageCastPayloadPolicyTest {
             items = listOf(PlayPayload(url = "https://media.example/video.mp4")),
             startIndex = 0,
             metadata = null,
+            preplay = true,
             skipPreplay = false,
         )
         assertNull(payload.progress_webhook)
         val wire = Json.parseToJsonElement(createPlaylistCommandJson(payload)).jsonObject["payload"]!!.jsonObject
         assertFalse("progressWebhook" in wire)
+        assertEquals(true, wire["preplay"]?.jsonPrimitive?.booleanOrNull)
         assertTrue((wire["items"] as JsonArray).all { "progressWebhook" !in (it as JsonObject) })
     }
 }
