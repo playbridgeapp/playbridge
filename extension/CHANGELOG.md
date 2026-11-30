@@ -4,6 +4,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.17.0] — 2026-12-01
 
+### Added
+- **Media on your local network**: A website that plays video from a private address, such as a server on your home network, now asks once whether it may. Before, those casts failed on the receiver with "local-network media permission is required". The prompt shows the exact addresses, and removing the site forgets them.
+
 ### Fixed
 - **Seeking after casting through the desktop app**: Browser-only request headers such as `Range` are no longer captured with a video, so players (including other devices in a Watch Together party) don't restart from the beginning on every seek.
 
