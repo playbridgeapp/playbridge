@@ -170,9 +170,9 @@ page API codes; malformed or stale supplies return `invalid_request`.
 
 | Request type | Fields besides `bridgeRequestId` |
 | --- | --- |
-| `linked_play` | `origin`, `destination:"local"` or selected `protocol:uuid`, `payload:{items,startIndex,metadata?,skipPreplay?}`, `allowedPrivateOrigins:[]` |
+| `linked_play` | `origin`, `destination:"local"` or selected `protocol:uuid`, `payload:{items,startIndex,metadata?,preplay?,skipPreplay?}`, `allowedPrivateOrigins:[]` |
 | `linked_open` | Same as play, with destination omitted; uses the current selection |
-| `linked_replace` | `sessionId`, `payload:{items,startIndex,metadata?,skipPreplay?}`, `allowedPrivateOrigins:[]` |
+| `linked_replace` | `sessionId`, `payload:{items,startIndex,metadata?,preplay?,skipPreplay?}`, `allowedPrivateOrigins:[]` |
 | `linked_append` | `sessionId`, `payload:{items}`, `allowedPrivateOrigins:[]` |
 | `linked_jump` | `sessionId`, `payload:{index}` |
 | `linked_supply` | `sessionId`, `payload:{requestId,items,endOfList}`, `allowedPrivateOrigins:[]` |

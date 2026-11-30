@@ -97,9 +97,11 @@ Rules that hosts enforce:
   media URLs the user is allowed to play.
 - **Metadata keys are exact:** `title`, `year`, `overview`, `genres`,
   `posterUrl`, `backdropUrl`, `logoUrl`, `season`, `episode`, `episodeTitle`.
-  Others (a bare `poster`, `image`) are ignored. The pre-play screen appears
-  only when `metadata` has a `backdropUrl` or `posterUrl`; it draws the
-  backdrop, with `logoUrl` (else the title) over it. `skipPreplay: true` skips it.
+  Others (a bare `poster`, `image`) are ignored. The pre-play screen is off
+  unless you ask: send `preplay: true` and give `metadata` a `backdropUrl` or
+  `posterUrl`. It draws the backdrop, with `logoUrl` (else the title) over it.
+  Artwork alone never shows it; `skipPreplay: true` wins over `preplay`.
+  Legacy `cast()` cannot ask for it.
 - **Stay inside the request limits** in the spec's *Request limits* table:
   ids of at most 128 characters (so not page URLs), 50 items per call, 200
   per session, and only allowlisted header names. A breach rejects the whole
@@ -165,7 +167,7 @@ session.addEventListener('ended', (e) => { /* release listeners, save final prog
 
 With the PlayBridge extension and the desktop app running, a desktop browser
 gets `window.playbridge`, but with `capabilities.playback: 0`. Use
-`linkCast({ items, startIndex?, metadata?, skipPreplay?, privateNetworkOrigins? })`
+`linkCast({ items, startIndex?, metadata?, preplay?, skipPreplay?, privateNetworkOrigins? })`
 (`startIndex` defaults to 0), which gives the same linked session as on a
 phone; `play()` and the destination calls are not usable. It asks the user for
 site consent itself when needed. A failure rejects with an `Error` whose `.code`

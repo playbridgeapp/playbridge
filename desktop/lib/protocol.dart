@@ -102,10 +102,11 @@ class MouseCmd extends Command {
 class PlaylistCmd extends Command {
   final List<PlayPayload> items;
   final int startIndex;
+  final bool preplay;
   final bool skipPreplay;
   final ProgressWebhook? progressWebhook;
   const PlaylistCmd(this.items, this.startIndex,
-      {this.skipPreplay = false, this.progressWebhook});
+      {this.preplay = false, this.skipPreplay = false, this.progressWebhook});
 }
 
 class PlaylistJumpCmd extends Command {
@@ -261,6 +262,16 @@ PlayPayload _parsePlayPayload(Map<String, dynamic> p) {
   return proto;
 }
 
+VisualMetadata? _parseVisualMetadata(Object? raw) {
+  if (raw is! Map<String, dynamic>) return null;
+  try {
+    return VisualMetadata()
+      ..mergeFromProto3Json(raw, ignoreUnknownFields: true);
+  } catch (_) {
+    return null;
+  }
+}
+
 Command parseCommand(String json) {
   try {
     final root = jsonDecode(json);
@@ -355,9 +366,20 @@ Command parseCommand(String json) {
                 .whereType<Map<String, dynamic>>()
                 .map(_parsePlayPayload)
                 .toList();
+            // Senders put artwork on the playlist; give it to items that carry none.
+            final playlistMetadata =
+                _parseVisualMetadata(payload?['visualMetadata']);
+            if (playlistMetadata != null) {
+              for (final item in items) {
+                if (!item.hasVisualMetadata()) {
+                  item.visualMetadata = playlistMetadata;
+                }
+              }
+            }
             return PlaylistCmd(
               items,
               (payload?['startIndex'] ?? 0) as int,
+              preplay: payload?['preplay'] == true,
               skipPreplay: payload?['skipPreplay'] == true,
               progressWebhook:
                   ProgressWebhook.parse(payload?['progressWebhook']),

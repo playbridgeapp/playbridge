@@ -44,6 +44,7 @@ data class LinkedPageCastOpenRequest(
     val items: List<LinkedPageCastItem>,
     val startIndex: Int,
     val playlistMetadata: playbridge.VisualMetadata?,
+    val preplay: Boolean,
     val skipPreplay: Boolean,
     val requestedPrivateOrigins: Set<String>,
     val destinationId: String? = null,
@@ -299,6 +300,7 @@ class LinkedPageCastCoordinator internal constructor(
                         items = request.items.map { it.payload },
                         startIndex = request.startIndex,
                         metadata = request.playlistMetadata,
+                        preplay = request.preplay,
                         skipPreplay = request.skipPreplay,
                     ),
                 ),
@@ -384,6 +386,7 @@ class LinkedPageCastCoordinator internal constructor(
             items: List<LinkedPageCastItem>,
             startIndex: Int,
             metadata: VisualMetadata?,
+            preplay: Boolean,
             skipPreplay: Boolean,
         ): SinkOpenOutcome {
             connectionCoordinator.tvPlaylistState.value = null
@@ -393,6 +396,7 @@ class LinkedPageCastCoordinator internal constructor(
                         items = items.map { it.payload },
                         startIndex = startIndex,
                         metadata = metadata,
+                        preplay = preplay,
                         skipPreplay = skipPreplay,
                     ),
                 ),
@@ -499,6 +503,12 @@ class LinkedPageCastCoordinator internal constructor(
                 if (it.toString().toByteArray().size > MAX_METADATA_BYTES) return null
                 com.playbridge.shared.protocol.decodeVisualMetadataJson(it.toString())
             }
+            val preplayValue = payload.opt("preplay")
+            val preplay = if (preplayValue == null || preplayValue == JSONObject.NULL) {
+                false
+            } else {
+                preplayValue as? Boolean ?: return null
+            }
             val skipPreplayValue = payload.opt("skipPreplay")
             val skipPreplay = if (skipPreplayValue == null || skipPreplayValue == JSONObject.NULL) {
                 false
@@ -514,6 +524,7 @@ class LinkedPageCastCoordinator internal constructor(
                 items,
                 startIndex,
                 metadata,
+                preplay,
                 skipPreplay,
                 parseRequestedPrivateOrigins(payload) ?: return null,
                 destinationId,

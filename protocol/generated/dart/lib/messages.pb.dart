@@ -1009,6 +1009,7 @@ class PlaylistPayload extends $pb.GeneratedMessage {
     VisualMetadata? visualMetadata,
     $core.bool? skipPreplay,
     ProgressWebhook? progressWebhook,
+    $core.bool? preplay,
   }) {
     final result = create();
     if (items != null) result.items.addAll(items);
@@ -1016,6 +1017,7 @@ class PlaylistPayload extends $pb.GeneratedMessage {
     if (visualMetadata != null) result.visualMetadata = visualMetadata;
     if (skipPreplay != null) result.skipPreplay = skipPreplay;
     if (progressWebhook != null) result.progressWebhook = progressWebhook;
+    if (preplay != null) result.preplay = preplay;
     return result;
   }
 
@@ -1030,6 +1032,7 @@ class PlaylistPayload extends $pb.GeneratedMessage {
     ..aOM<VisualMetadata>(3, _omitFieldNames ? '' : 'visualMetadata', subBuilder: VisualMetadata.create)
     ..aOB(4, _omitFieldNames ? '' : 'skipPreplay')
     ..aOM<ProgressWebhook>(5, _omitFieldNames ? '' : 'progressWebhook', subBuilder: ProgressWebhook.create)
+    ..aOB(6, _omitFieldNames ? '' : 'preplay')
     ..hasRequiredFields = false
   ;
 
@@ -1094,6 +1097,17 @@ class PlaylistPayload extends $pb.GeneratedMessage {
   void clearProgressWebhook() => $_clearField(5);
   @$pb.TagNumber(5)
   ProgressWebhook ensureProgressWebhook() => $_ensure(4);
+
+  /// Opt in to the receiver's pre-play screen. Off when omitted: artwork alone never
+  /// shows it. Needs poster or backdrop metadata. skip_preplay still wins when both are set.
+  @$pb.TagNumber(6)
+  $core.bool get preplay => $_getBF(5);
+  @$pb.TagNumber(6)
+  set preplay($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPreplay() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPreplay() => $_clearField(6);
 }
 
 class QueueAddPayload extends $pb.GeneratedMessage {

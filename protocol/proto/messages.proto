@@ -122,6 +122,9 @@ message PlaylistPayload {
   // Metadata remains available for playback controls and history when this is true.
   optional bool skip_preplay = 4      [json_name = "skipPreplay"];
   optional ProgressWebhook progress_webhook = 5 [json_name = "progressWebhook"];
+  // Opt in to the receiver's pre-play screen. Off when omitted: artwork alone never
+  // shows it. Needs poster or backdrop metadata. skip_preplay still wins when both are set.
+  optional bool preplay = 6           [json_name = "preplay"];
 }
 
 message QueueAddPayload {

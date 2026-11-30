@@ -107,6 +107,7 @@ private data class PendingPageCast(
     val items: List<PlayPayload>,
     val startIndex: Int,
     val playlistMetadata: playbridge.VisualMetadata?,
+    val preplay: Boolean,
     val skipPreplay: Boolean,
     val origin: String,
     val tabId: Int,
@@ -1114,10 +1115,11 @@ class BrowserActivity : ComponentActivity() {
                 Int,
                 playbridge.VisualMetadata?,
                 Boolean,
+                Boolean,
                 Int,
                 Long,
             ) -> Unit =
-                { items, startIndex, playlistMetadata, skipPreplay, tabId, navigationGeneration ->
+                { items, startIndex, playlistMetadata, preplay, skipPreplay, tabId, navigationGeneration ->
                     linkedPageCastCoordinator.supersedeIfActive()
                     Log.d("BrowserActivity", "Cast requested via Extension Bridge: ${items.size} items, startIndex: $startIndex")
                     lifecycleScope.launch {
@@ -1234,6 +1236,7 @@ class BrowserActivity : ComponentActivity() {
                                 items = playPayloads,
                                 startIndex = startIndex,
                                 metadata = playlistMetadata,
+                                preplay = preplay,
                                 skipPreplay = skipPreplay,
                             ),
                         )
@@ -1262,6 +1265,7 @@ class BrowserActivity : ComponentActivity() {
                         items,
                         startIndex,
                         playlistMetadata,
+                        preplay,
                         skipPreplay,
                         origin,
                         tabId,
@@ -1299,6 +1303,7 @@ class BrowserActivity : ComponentActivity() {
                                 items,
                                 startIndex,
                                 playlistMetadata,
+                                preplay,
                                 skipPreplay,
                                 origin,
                                 tabId,
@@ -1310,6 +1315,7 @@ class BrowserActivity : ComponentActivity() {
                                 items,
                                 startIndex,
                                 playlistMetadata,
+                                preplay,
                                 skipPreplay,
                                 origin,
                                 tabId,
@@ -1321,6 +1327,7 @@ class BrowserActivity : ComponentActivity() {
                                 authorizedItems,
                                 startIndex,
                                 playlistMetadata,
+                                preplay,
                                 skipPreplay,
                                 tabId,
                                 navigationGeneration,
@@ -1610,6 +1617,7 @@ class BrowserActivity : ComponentActivity() {
                                     request.items.map { it.copy(allowed_private_origins = request.requestedPrivateOrigins.toList()) },
                                     request.startIndex,
                                     request.playlistMetadata,
+                                    request.preplay,
                                     request.skipPreplay,
                                     request.tabId,
                                     request.navigationGeneration,
@@ -1629,6 +1637,7 @@ class BrowserActivity : ComponentActivity() {
                                         },
                                         request.startIndex,
                                         request.playlistMetadata,
+                                        request.preplay,
                                         request.skipPreplay,
                                         request.tabId,
                                         request.navigationGeneration,

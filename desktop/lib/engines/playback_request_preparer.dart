@@ -136,6 +136,7 @@ class PlaybackRequestPreparer {
         artworkUrl: item.artworkUrl,
         playlistBody: item.playlistBody,
         audioUrl: item.audioUrl,
+        preplay: item.preplay,
         skipPreplay: item.skipPreplay,
         skipHistory: item.skipHistory,
         enforcePageNetworkPolicy: item.enforcePageNetworkPolicy,

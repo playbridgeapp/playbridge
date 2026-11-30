@@ -13,6 +13,8 @@ struct PageCastRequest {
     var startIndex: Int
     var metadata: [String: Any]?
     var skipPreplay: Bool
+    /// Opt-in to the receiver's pre-play screen; artwork alone never shows it.
+    var preplay: Bool = false
     var privateOrigins: Set<String>
     var initialOrientation: String? = nil
 
@@ -49,8 +51,10 @@ struct PageCastRequest {
         } else { initialOrientation = nil }
         let metadata = try source["metadata"].map(parseMetadata)
         if let skip = source["skipPreplay"], !isBoolean(skip) { throw PageCastError(code: "invalid_request") }
+        if let preplay = source["preplay"], !isBoolean(preplay) { throw PageCastError(code: "invalid_request") }
         return PageCastRequest(items: items, startIndex: max(0, min(requestedIndex, items.count - 1)),
                                metadata: metadata, skipPreplay: source["skipPreplay"] as? Bool ?? false,
+                               preplay: source["preplay"] as? Bool ?? false,
                                privateOrigins: try parsePrivateOrigins(source["privateNetworkOrigins"]), initialOrientation: initialOrientation)
     }
 
@@ -133,7 +137,8 @@ struct PageCastRequest {
             if !allowedPrivateOrigins.isEmpty { item["allowedPrivateOrigins"] = allowedPrivateOrigins.sorted() }
             return item
         }
-        var payload: [String: Any] = ["items": wireItems, "startIndex": startIndex, "skipPreplay": skipPreplay]
+        var payload: [String: Any] = ["items": wireItems, "startIndex": startIndex, "skipPreplay": skipPreplay,
+                                      "preplay": preplay]
         if let metadata { payload["visualMetadata"] = metadata }
         let object: [String: Any] = [
             "type": "command",

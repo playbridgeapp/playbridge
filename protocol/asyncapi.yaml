@@ -869,6 +869,10 @@ components:
           type: boolean
           default: false
           description: Skip the receiver's initial pre-play presentation while retaining visual metadata for playback UI and history.
+        preplay:
+          type: boolean
+          default: false
+          description: Opt in to the receiver's pre-play screen. Off when omitted, so artwork alone never shows it. Needs poster or backdrop metadata; skipPreplay wins when both are set.
       additionalProperties: false
     VisualMetadata:
       type: object

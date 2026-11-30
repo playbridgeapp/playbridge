@@ -64,7 +64,7 @@ rechecks the destination after asynchronous preparation. Feature-detect
 examples, local queues, external limitations, and orientation behavior.
 
 `cast()` is the legacy, fire-and-forget API. It accepts one media object, an array
-of objects, or `{ items, startIndex, metadata, skipPreplay, privateNetworkOrigins }`.
+of objects, or `{ items, startIndex, metadata, preplay, skipPreplay, privateNetworkOrigins }`.
 Each item supports `url`, `title`, `contentType`, `startPositionMs` (milliseconds), explicit `headers`, `subtitles`,
 `subtitleResources`, and `metadata`. iOS also preserves the receiver's
 `mediaKind` and `displayDurationMs` fields for audio/image items.

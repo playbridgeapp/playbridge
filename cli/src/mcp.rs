@@ -186,7 +186,10 @@ struct SendParams {
     /// Playlist-level metadata used by receiver pre-play UI.
     #[serde(default, alias = "visualMetadata")]
     visual_metadata: Option<VisualMetadataParams>,
-    /// Skip the receiver's metadata-rich pre-play screen.
+    /// Opt in to the receiver's pre-play screen (needs poster or backdrop metadata).
+    #[serde(default)]
+    preplay: Option<bool>,
+    /// Skip the receiver's metadata-rich pre-play screen. Wins over `preplay`.
     #[serde(default, alias = "skipPreplay")]
     skip_preplay: Option<bool>,
     /// Optional receiver id, uuid, name, or IP from discover.
@@ -321,6 +324,7 @@ impl SendParams {
         if self.items.is_empty() {
             if self.start_index.is_some()
                 || self.visual_metadata.is_some()
+                || self.preplay.is_some()
                 || self.skip_preplay.is_some()
             {
                 return Err("playlist options require items".into());
@@ -334,6 +338,9 @@ impl SendParams {
         if let Some(metadata) = &self.visual_metadata {
             payload["visualMetadata"] = serde_json::to_value(metadata)
                 .map_err(|error| format!("could not encode visualMetadata: {error}"))?;
+        }
+        if let Some(preplay) = self.preplay {
+            payload["preplay"] = serde_json::json!(preplay);
         }
         if let Some(skip_preplay) = self.skip_preplay {
             payload["skipPreplay"] = serde_json::json!(skip_preplay);
@@ -1535,6 +1542,7 @@ mod tests {
                 }
             }],
             "start_index": 0,
+            "preplay": true,
             "skip_preplay": true
         }))
         .unwrap();
@@ -1548,6 +1556,7 @@ mod tests {
             "subtitle-secret"
         );
         assert_eq!(payload["items"][0]["startPositionMs"], 120000);
+        assert_eq!(payload["preplay"], true);
         assert_eq!(payload["skipPreplay"], true);
     }
 

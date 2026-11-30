@@ -322,11 +322,13 @@ const PlaylistPayload$json = {
     {'1': 'visual_metadata', '3': 3, '4': 1, '5': 11, '6': '.playbridge.VisualMetadata', '9': 0, '10': 'visualMetadata', '17': true},
     {'1': 'skip_preplay', '3': 4, '4': 1, '5': 8, '9': 1, '10': 'skipPreplay', '17': true},
     {'1': 'progress_webhook', '3': 5, '4': 1, '5': 11, '6': '.playbridge.ProgressWebhook', '9': 2, '10': 'progressWebhook', '17': true},
+    {'1': 'preplay', '3': 6, '4': 1, '5': 8, '9': 3, '10': 'preplay', '17': true},
   ],
   '8': [
     {'1': '_visual_metadata'},
     {'1': '_skip_preplay'},
     {'1': '_progress_webhook'},
+    {'1': '_preplay'},
   ],
 };
 
@@ -337,8 +339,9 @@ final $typed_data.Uint8List playlistPayloadDescriptor = $convert.base64Decode(
     'YWRhdGEYAyABKAsyGi5wbGF5YnJpZGdlLlZpc3VhbE1ldGFkYXRhSABSDnZpc3VhbE1ldGFkYX'
     'RhiAEBEiYKDHNraXBfcHJlcGxheRgEIAEoCEgBUgtza2lwUHJlcGxheYgBARJLChBwcm9ncmVz'
     'c193ZWJob29rGAUgASgLMhsucGxheWJyaWRnZS5Qcm9ncmVzc1dlYmhvb2tIAlIPcHJvZ3Jlc3'
-    'NXZWJob29riAEBQhIKEF92aXN1YWxfbWV0YWRhdGFCDwoNX3NraXBfcHJlcGxheUITChFfcHJv'
-    'Z3Jlc3Nfd2ViaG9vaw==');
+    'NXZWJob29riAEBEh0KB3ByZXBsYXkYBiABKAhIA1IHcHJlcGxheYgBAUISChBfdmlzdWFsX21l'
+    'dGFkYXRhQg8KDV9za2lwX3ByZXBsYXlCEwoRX3Byb2dyZXNzX3dlYmhvb2tCCgoIX3ByZXBsYX'
+    'k=');
 
 @$core.Deprecated('Use queueAddPayloadDescriptor instead')
 const QueueAddPayload$json = {

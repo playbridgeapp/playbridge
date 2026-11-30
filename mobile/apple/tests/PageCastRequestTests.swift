@@ -26,9 +26,9 @@ import Foundation
             "items": [["url": media, "title": "Movie", "headers": ["Authorization": "test-token"],
                        "subtitleResources": [["url": "https://media.example/sub.vtt", "headers": ["Origin": "https://example.com"], "language": "en"]],
                        "metadata": ["title": "Movie", "posterUrl": "https://media.example/poster.jpg"]]],
-            "startIndex": 20, "skipPreplay": true, "metadata": ["title": "Series"],
+            "startIndex": 20, "skipPreplay": true, "preplay": true, "metadata": ["title": "Series"],
         ])
-        precondition(request.startIndex == 0 && request.skipPreplay)
+        precondition(request.startIndex == 0 && request.skipPreplay && request.preplay)
         precondition(request.initialOrientation == nil)
         for orientation in ["auto", "portrait", "landscape"] {
             let oriented = try PageCastRequest.parse(["items": [["id": "movie", "url": media]], "initialOrientation": orientation], linked: true)
@@ -72,6 +72,7 @@ import Foundation
         let boolIndex = try PageCastRequest.parse(["items": [["url": media], ["url": media]], "startIndex": true])
         precondition(boolIndex.startIndex == 0, "Boolean must not become numeric index 1")
         rejects(["url": media, "skipPreplay": 1])
+        rejects(["url": media, "preplay": 1])
         rejects(["url": media, "headers": ["Host": "bad.example"]])
         rejects(["url": media, "headers": ["Origin": "file:///private/test"]])
         rejects(["url": media, "headers": ["Cookie": "one\r\ntwo"]])

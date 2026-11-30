@@ -748,7 +748,8 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
     _maybeShowPrePlay();
   }
 
-  /// Show the pre-play screen for remote casts that carry visual metadata.
+  /// Show the pre-play screen for remote casts that opt in with `preplay` and
+  /// carry visual metadata.
   /// The video keeps buffering underneath, muted; volume is restored on start.
   void _maybeShowPrePlay() {
     final idx = _player.currentIndex;
@@ -756,6 +757,7 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
         (idx >= 0 && idx < _player.queue.length) ? _player.queue[idx] : null;
     if (item == null ||
         item.mediaKind != MediaKind.video ||
+        !item.preplay ||
         item.skipPreplay ||
         !item.hasPrePlayMetadata) {
       return;

@@ -24,11 +24,13 @@ internal fun pageCastPlaylistPayload(
     items: List<PlayPayload>,
     startIndex: Int,
     metadata: VisualMetadata?,
+    preplay: Boolean,
     skipPreplay: Boolean,
 ): PlaylistPayload = PlaylistPayload(
     items = items,
     start_index = startIndex,
     visual_metadata = metadata,
+    preplay = preplay,
     skip_preplay = skipPreplay,
     progress_webhook = null,
 )

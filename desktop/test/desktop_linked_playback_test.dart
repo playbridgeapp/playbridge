@@ -166,6 +166,7 @@ void main() {
           }
         ],
         'startIndex': 0,
+        'preplay': true,
         'skipPreplay': true
       }
     }, owner, events.add);
@@ -177,6 +178,7 @@ void main() {
     expect(StreamProxyServer.instance.ownsUrl(queued.url), true);
     expect(StreamProxyServer.instance.ownsUrl(queued.subtitles!.single), true);
     expect(queued.originalHeaders, {'Cookie': 'fixture'});
+    expect(queued.preplay, true);
     expect(queued.skipPreplay, true);
     expect(f.player.positionMs, 12000);
     Future<Map> op(String type, Map? payload) => coordinator.handle({
