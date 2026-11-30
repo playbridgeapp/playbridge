@@ -32,6 +32,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Browser toolbar**: A hardware keyboard's shortcut bar no longer hides it.
 
 ### Fixed
+- **Direct video links in the browser**: Typing or opening a link straight to a video file, such as a GitHub release download, now shows Play on TV. It used to offer only Download.
 - **Compressed HLS playlists in mpv** play with video and a normal seek bar instead of audio only.
 - **Seeking with a desktop host** no longer freezes.
 - **Gesture seeks** no longer bring the controls up.
