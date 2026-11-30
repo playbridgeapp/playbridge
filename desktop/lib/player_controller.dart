@@ -1514,6 +1514,7 @@ class PlayerController extends ChangeNotifier {
         artist: item.artist,
         album: item.album,
         artworkUrl: item.artworkUrl,
+        preplay: item.preplay,
         skipPreplay: item.skipPreplay,
         skipHistory: item.skipHistory,
         // Keep demuxed LL-HLS handoff across proxy toggles.
@@ -1584,6 +1585,7 @@ class PlayerController extends ChangeNotifier {
         artist: item.artist,
         album: item.album,
         artworkUrl: item.artworkUrl,
+        preplay: item.preplay,
         skipPreplay: item.skipPreplay,
         skipHistory: item.skipHistory,
         playlistBody: item.playlistBody,

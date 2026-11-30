@@ -1671,14 +1671,20 @@ class WebSocketServer: ObservableObject {
             }
             if let connection { self.completeCommand(requestID, ok: true, to: connection) }
             self.currentSenderName = connection.flatMap { self.connectionDeviceNames[ObjectIdentifier($0)] }
-            self.skipPreplayForCurrentRequest = false
+            // A single play command has no preplay opt-in, so it never shows the screen.
+            self.skipPreplayForCurrentRequest = true
             self.replaceCurrentPlayRequest(self.playlistStore?.currentItem ?? payload)
         }
     }
 
     private func handlePlaylist(_ payload: Playbridge_PlaylistPayload, requestID: String?, connection: NWConnection) {
         let indexed = payload.items.enumerated().filter { $0.element.validURL != nil }
-        let valid = indexed.map(\.element)
+        // Senders put artwork on the playlist; give it to items that carry none.
+        let valid = indexed.map { entry -> Playbridge_PlayPayload in
+            var item = entry.element
+            if !item.hasVisualMetadata, payload.hasVisualMetadata { item.visualMetadata = payload.visualMetadata }
+            return item
+        }
         let startIndex = indexed.firstIndex { $0.offset == Int(payload.startIndex) } ?? 0
         print("WebSocket Playlist: \(valid.count)/\(payload.items.count) items, startIndex: \(payload.startIndex)")
         for (index, item) in valid.enumerated() {
@@ -1712,7 +1718,8 @@ class WebSocketServer: ObservableObject {
                 url: payload.hasProgressWebhook ? payload.progressWebhook.url : nil,
                 token: payload.hasProgressWebhook ? payload.progressWebhook.bearerToken : nil,
                 playbackID: self.playlistStore?.playbackID ?? UUID().uuidString)
-            self.skipPreplayForCurrentRequest = payload.skipPreplay
+            // Pre-play is opt-in; skipPreplay still wins.
+            self.skipPreplayForCurrentRequest = !payload.preplay || payload.skipPreplay
             self.currentSenderName = self.connectionDeviceNames[ObjectIdentifier(connection)]
             if let first = self.playlistStore?.currentItem, let firstURL = first.validURL {
                 if first.recordsHistory { self.historyStore?.addToHistory(url: firstURL, title: first.titleOrNil, headers: first.headersOrNil) }

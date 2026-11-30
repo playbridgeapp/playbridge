@@ -80,6 +80,20 @@ An item is treated as a photo when its `contentType` starts with `image/`, or, w
 
 The host asks for more items with a `needitems` event whose `detail` is `{ requestId, count, afterIndex, afterItemId }`. `count` is the user's prefetch window (1–10) minus the items already queued after the current one, so a website never needs to hold more than ten items ahead. Only one request is open at a time. The host repeats it every 5 seconds until the website answers with `provideItems(requestId, { items, endOfList })`, and sends none while it waits for the receiver to confirm the queue or after `endOfList`. Supplying more than `count` items, or an id already used in the session, is rejected with `invalid_request`.
 
+### Media on a private network
+
+A website cast is played through the receiver's network policy, which refuses media on a private address (RFC 1918, CGNAT, ULA, `.local` names) unless the user approved that origin for the site. The page declares the origins it needs with `privateNetworkOrigins` on `play()` and `linkCast()` (and on `append()` and `provideItems()`; the legacy `cast()` takes it on phones but ignores it in a desktop browser): bare `http` or `https` origins, at most 16, no path, query, credentials or wildcards, and not `localhost`. The page's own origin is not allowed implicitly, so a site served from the LAN lists itself.
+
+Declaring an origin asks for permission; it does not grant it. The host prompts once per site (a phone prompt, or a window from the desktop browser extension), remembers the answer and re-checks it on every later request. The prompt needs a user gesture, and a site the user has not allowed at all is never asked. Without a gesture, or if the user declines, the request fails with `not_allowed`. `provideItems()` has no gesture, so a page declares every origin it will need on the call that starts the session. A refused cast looks like a failed start on the receiver, whose log shows `local-network media permission is required`.
+
+### Desktop browsers
+
+A desktop browser with the PlayBridge extension and the desktop app running gets `window.playbridge`, with `capabilities` of `{ linkedCast: 1, explicitHeaders: 1, privateNetworkOriginPermission: 1, playback: 0 }`. Because `playback` is `0`, `play()`, `getPlaybackDestination()` and `choosePlaybackDestination()` are not usable; the destination is the one chosen in the extension or the desktop app. Use `linkCast(payload)`: it returns the same linked session as on a phone (`needitems`, `provideItems()`, `replace()`, `append()`, `jump()`, `unlink()`), and site consent and private-network approval are asked in extension windows. The legacy `cast(payload)` returns nothing and forwards only the first item's `url`, `headers`, `title` and `contentType`, so a page that needs a start position, `metadata`, the pre-play screen (`preplay`) or `privateNetworkOrigins` must use `linkCast`.
+
+### Pre-play screen
+
+Receivers can show a title-only pre-play screen while a video connects: the title (a logo or text) over the artwork, a fill that completes in a few seconds, Select to start at once, and Down to start over when a saved place exists. It is **off by default**. A request opts in with `preplay: true` and must carry `metadata.backdropUrl` or `metadata.posterUrl`; artwork alone never shows it. `skipPreplay: true` always wins when both are set. It applies to video only, to the whole request, and never to the legacy `cast()`. Receivers older than 0.17.0 ignore `preplay` and show the screen whenever artwork is present, so send `skipPreplay: true` if a page needs it hidden everywhere.
+
 ### Request limits
 
 Hosts validate every website request and reject it as a whole when any limit is exceeded. Item rejections use `invalid_request`; the session limit uses `resource_limit`. The error does not say which rule failed, so check requests against this table. The source of truth is `parseItems` and its constants in `mobile/android/.../browser/LinkedPageCastCoordinator.kt` and `PageCastRequest.swift` on iOS.

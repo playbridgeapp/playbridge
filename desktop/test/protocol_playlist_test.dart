@@ -35,6 +35,7 @@ void main() {
           {'url': 'https://media.example/song.mp3'}
         ],
         'startIndex': 0,
+        'preplay': true,
         'skipPreplay': true,
       },
     }));
@@ -42,8 +43,38 @@ void main() {
     expect(
       command,
       isA<PlaylistCmd>()
+          .having((value) => value.preplay, 'preplay', isTrue)
           .having((value) => value.skipPreplay, 'skipPreplay', isTrue),
     );
+  });
+
+  test('playlist-level artwork reaches items that carry none', () {
+    final command = parseCommand(jsonEncode({
+      'type': 'command',
+      'action': 'playlist',
+      'payload': {
+        'items': [
+          {'url': 'https://media.example/one.mp4'},
+          {
+            'url': 'https://media.example/two.mp4',
+            'visualMetadata': {
+              'title': 'Own',
+              'backdropUrl': 'https://media.example/own.jpg'
+            }
+          },
+        ],
+        'visualMetadata': {
+          'title': 'Series',
+          'backdropUrl': 'https://media.example/series.jpg'
+        },
+        'preplay': true,
+      },
+    })) as PlaylistCmd;
+
+    expect(command.items[0].visualMetadata.backdropUrl,
+        'https://media.example/series.jpg');
+    expect(command.items[1].visualMetadata.backdropUrl,
+        'https://media.example/own.jpg');
   });
 
   test('mixed playlist retains per-item presentation fields', () {
@@ -94,6 +125,7 @@ void main() {
       },
     })) as PlaylistCmd;
 
+    expect(command.preplay, isFalse);
     expect(command.skipPreplay, isFalse);
   });
 

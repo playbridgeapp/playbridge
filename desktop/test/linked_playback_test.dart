@@ -23,6 +23,7 @@ class Backend extends LinkedPlaybackBackend {
   List<LinkedItem> queue = [];
   VisualMetadata? metadata;
   bool? skip;
+  bool? preplay;
   int changes = 0;
   int stops = 0;
   @override
@@ -42,11 +43,13 @@ class Backend extends LinkedPlaybackBackend {
           List<LinkedItem> items,
           int index,
           VisualMetadata? metadata,
+          bool preplayOptIn,
           bool skipPreplay,
           bool Function() canCommit) =>
       commit(canCommit, () {
         queue = items.toList();
         this.metadata = metadata;
+        preplay = preplayOptIn;
         skip = skipPreplay;
         status = {'state': 'playing', 'currentIndex': index};
       });
@@ -167,11 +170,13 @@ void main() {
           'items': [item('z')],
           'startIndex': 0,
           'metadata': {'title': 'Series'},
+          'preplay': true,
           'skipPreplay': true
         }))['ok'],
         true);
     expect(backend.queue.single.id, 'z');
     expect(backend.metadata?.title, 'Series');
+    expect(backend.preplay, true);
     expect(backend.skip, true);
     expect((await send('linked_unlink'))['ok'], true);
     expect(coordinator.sessionId, isNull);

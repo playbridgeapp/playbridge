@@ -15,8 +15,13 @@ abstract class LinkedPlaybackBackend extends ChangeNotifier {
   int get selectionRevision;
   Map<String, dynamic> get status;
   void waitForItems(bool enabled);
-  Future<bool> replace(List<LinkedItem> items, int index,
-      VisualMetadata? metadata, bool skipPreplay, bool Function() canCommit);
+  Future<bool> replace(
+      List<LinkedItem> items,
+      int index,
+      VisualMetadata? metadata,
+      bool preplay,
+      bool skipPreplay,
+      bool Function() canCommit);
   Future<bool> append(List<LinkedItem> items, bool Function() canCommit);
   Future<bool> jump(int index, bool Function() canCommit);
 }
@@ -155,7 +160,10 @@ class LinkedPlaybackCoordinator extends ChangeNotifier {
       _externalLimits(items, backend.external);
       final metadata = _metadata(payload['metadata']);
       final skip = payload['skipPreplay'] ?? false;
-      if (skip is! bool) throw const LinkedPlaybackError('invalid_request');
+      final preplay = payload['preplay'] ?? false;
+      if (skip is! bool || preplay is! bool) {
+        throw const LinkedPlaybackError('invalid_request');
+      }
       unlink('superseded');
       final session = _Session(owner, emit, origin, destination,
           backend.selectionRevision, backend.external, items, index, _now());
@@ -164,8 +172,8 @@ class LinkedPlaybackCoordinator extends ChangeNotifier {
       notifyListeners();
       await _update(
           session,
-          () => backend.replace(
-              items, index, metadata, skip, () => _canCommit(session)));
+          () => backend.replace(items, index, metadata, preplay, skip,
+              () => _canCommit(session)));
       return {'sessionId': session.id};
     }
     final session = _active;
@@ -195,12 +203,14 @@ class LinkedPlaybackCoordinator extends ChangeNotifier {
         _externalLimits(items, session.external);
         final metadata = _metadata(payload['metadata']);
         final skip = payload['skipPreplay'] ?? false;
-        if (skip is! bool) throw const LinkedPlaybackError('invalid_request');
+        final preplay = payload['preplay'] ?? false;
+        if (skip is! bool || preplay is! bool) {
+          throw const LinkedPlaybackError('invalid_request');
+        }
         await _update(
             session,
-            () => backend.replace(
-                items, index, metadata, skip, () => _canCommit(session)),
-            commit: () {
+            () => backend.replace(items, index, metadata, preplay, skip,
+                () => _canCommit(session)), commit: () {
           session.items = items;
           session.index = index;
           session.pendingNeed = null;

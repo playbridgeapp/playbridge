@@ -69,12 +69,17 @@ struct PlayerView: View {
     @State private var suppressPartyLeaveOnDisappear = false
     @StateObject private var partyCoordinator = PartyPlaybackCoordinator()
     let isPreBuffering: Bool
+    /// Called while pre-buffering, each time the engine reports its video loaded.
+    let onPreplayReady: () -> Void
 
     init(payload: Playbridge_PlayPayload, isPreBuffering: Bool,
-         stillWatching: StillWatchingController, onDismiss: @escaping () -> Void) {
+         stillWatching: StillWatchingController,
+         onPreplayReady: @escaping () -> Void = {},
+         onDismiss: @escaping () -> Void) {
         self.payload = payload
         self.isPreBuffering = isPreBuffering
         self.stillWatching = stillWatching
+        self.onPreplayReady = onPreplayReady
         self.onDismiss = onDismiss
     }
 
@@ -250,7 +255,11 @@ struct PlayerView: View {
         guard server.currentPlayRequest != nil, item.itemID == playlistStore.currentItemID else { return }
         var wire = json
         let statusGeneration = wire.removeValue(forKey: "generation") as? Int
-        let itemLoaded = (wire.removeValue(forKey: "itemLoaded") as? Bool) ?? true
+        let reportedLoaded = wire.removeValue(forKey: "itemLoaded") as? Bool
+        let itemLoaded = reportedLoaded ?? true
+        if isPreBuffering, reportedLoaded == true, wire["type"] as? String == "status" {
+            onPreplayReady()
+        }
         server.broadcast(wire)
         if partySessionActive {
             if wire["type"] as? String == "status" {

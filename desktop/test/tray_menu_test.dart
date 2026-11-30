@@ -77,6 +77,11 @@ class _FakeSender extends Fake implements TvSenderController {
   }
 }
 
+MenuItem playOnItem(Menu menu) => menu.items!
+    .singleWhere((item) => item.label?.startsWith('Play on: ') == true);
+
+List<MenuItem> playOnItems(Menu menu) => playOnItem(menu).submenu!.items!;
+
 void main() {
   test('linked session exposes controller origin and Unlink in the tray', () {
     final menu = buildTrayMenu(
@@ -98,6 +103,29 @@ void main() {
         true);
     expect(menu.getMenuItem('linked_unlink')!.label, 'Unlink');
   });
+  test('phones line is hidden when no phone is involved', () {
+    final menu = buildTrayMenu(
+      senderStatus: 'This computer',
+      receiverStatus: null,
+      savedDevices: const [],
+      nearbyDeviceKeys: const {},
+      activeDeviceKey: null,
+      canDisconnect: false,
+      routeThroughDesktop: false,
+      launchAtLogin: false,
+      hasRemotePlayback: false,
+      remoteTitle: null,
+      remotePlaybackState: '',
+    );
+    expect(
+        menu.items!.where((item) => item.label?.startsWith('Phones') == true),
+        isEmpty);
+    expect(
+        menu.items!
+            .where((item) => item.label?.startsWith('Send mode') == true),
+        isEmpty);
+  });
+
   test('menu leads with now playing, then Play on, and handles no devices', () {
     final menu = buildTrayMenu(
       senderStatus: 'Disconnected',
@@ -117,25 +145,22 @@ void main() {
     expect(menu.getMenuItem('show')!.label, 'Open PlayBridge');
     expect(menu.items!.last.key, 'quit');
     final labels = menu.items!.map((item) => item.label).toList();
-    expect(labels.indexOf('Play on'), lessThan(labels.indexOf('Disconnected')));
-    expect(menu.items!.where((item) => item.label == 'Play on').single.disabled,
-        isTrue);
+    expect(playOnItem(menu).label, 'Play on: Disconnected');
+    expect(labels.indexOf('Play on: Disconnected'),
+        lessThan(labels.indexOf('Waiting for phone')));
+    expect(playOnItem(menu).submenu, isNotNull);
     expect(
         menu.items!
             .where((item) => item.label == 'Waiting for phone')
             .single
             .disabled,
         isTrue);
-    expect(
-        menu.items!
-            .where((item) => item.label == 'Disconnected')
-            .single
-            .disabled,
-        isTrue);
     expect(menu.getMenuItem('sender_disconnect')!.disabled, isTrue);
     expect(menu.getMenuItem('sender_manage')!.label, 'Find or manage devices…');
     expect(
-      menu.items!
+        playOnItems(menu).any((item) => item.key == 'sender_manage'), isTrue);
+    expect(
+      playOnItems(menu)
           .singleWhere((item) => item.label == 'No saved devices')
           .disabled,
       isTrue,
@@ -166,7 +191,7 @@ void main() {
       remotePlaybackState: 'paused',
     );
 
-    final devices = menu.items!;
+    final devices = playOnItems(menu);
     // Bedroom is saved but not on the network, so it is not listed.
     expect(devices.where((item) => item.label == 'PlayBridge'), isEmpty);
     expect(devices.where((item) => item.label?.contains('Bedroom') == true),
@@ -185,9 +210,16 @@ void main() {
         isTrue);
     expect(menu.getMenuItem('sender_device:${older.identityKey}'), isNull);
     expect(menu.getMenuItem('sender_disconnect')!.disabled, isFalse);
+    expect(menu.getMenuItem('sender_disconnect')!.label, 'This computer');
+    expect(menu.getMenuItem('sender_disconnect')!.checked, isFalse);
     expect(
-      menu.items!
-          .whereType<MenuItem>()
+        playOnItems(menu).where(
+            (item) => item.label?.startsWith('1 saved not shown') == true),
+        hasLength(1));
+    expect(
+        menu.items!.where((item) => item.key == 'sender_disconnect'), isEmpty);
+    expect(
+      playOnItems(menu)
           .singleWhere((item) => item.label?.startsWith('Send mode:') == true)
           .label,
       'Send mode: Via this desktop',
@@ -222,7 +254,7 @@ void main() {
       remotePlaybackState: '',
     );
 
-    final labels = menu.items!.map((item) => item.label).toList();
+    final labels = playOnItems(menu).map((item) => item.label).toList();
     expect(
         labels,
         containsAllInOrder([

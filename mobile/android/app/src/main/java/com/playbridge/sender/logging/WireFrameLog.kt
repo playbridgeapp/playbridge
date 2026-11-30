@@ -137,7 +137,7 @@ internal object WireFrameLog {
             "browser" -> fields("url" to redactValue, "browserMode" to enum(engines), "desktopMode" to flag)
             "play" -> itemRules
             "playlist" -> fields("items" to array { structure(it, itemRules) }, "startIndex" to number,
-                "skipPreplay" to flag, "progressWebhook visualMetadata" to redactValue)
+                "preplay skipPreplay" to flag, "progressWebhook visualMetadata" to redactValue)
             "queue_add" -> fields("item" to { structure(it, itemRules) }, "items" to array { structure(it, itemRules) }, "ifPlaybackId" to id)
             "playlist_jump", "queue_remove", "queue_move", "queue_clear" -> fields("index" to number,
                 "itemId beforeItemId ifPlaybackId" to id, "itemIds" to array(id))

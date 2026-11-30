@@ -21,7 +21,7 @@ import 'tv_sender_controller.dart';
 @visibleForTesting
 Menu buildTrayMenu({
   required String senderStatus,
-  required String receiverStatus,
+  required String? receiverStatus,
   required List<TvRecord> savedDevices,
   required Set<String> nearbyDeviceKeys,
   required String? activeDeviceKey,
@@ -70,49 +70,65 @@ Menu buildTrayMenu({
       MenuItem(key: 'sender_stop', label: 'Stop'),
     ],
     MenuItem.separator(),
-    MenuItem(label: 'Play on', disabled: true),
-    if (devices.isEmpty)
-      MenuItem(
-        label: savedDevices.isEmpty ? 'No saved devices' : 'No devices found',
-        disabled: true,
-      ),
-    for (final protocol in TvProtocol.values)
-      if (devices.any((device) => device.protocol == protocol)) ...[
-        if (protocol != devices.first.protocol) MenuItem.separator(),
-        MenuItem(label: protocol.label, disabled: true),
-        for (final device in devices.where((d) => d.protocol == protocol))
-          MenuItem.checkbox(
-            key: 'sender_device:${device.identityKey}',
-            label: device.name.isEmpty ? 'Unnamed device' : device.name,
-            checked: device.identityKey == activeDeviceKey,
-            disabled: device.identityKey == activeDeviceKey,
-          ),
-      ],
-    MenuItem(key: 'sender_manage', label: 'Find or manage devices…'),
     MenuItem.submenu(
-      label:
-          'Send mode: ${routeThroughDesktop ? 'Via this desktop' : 'Direct to TV'}',
+      label: 'Play on: $senderStatus',
       submenu: Menu(items: [
+        // Playing on this computer means not driving any other device.
         MenuItem.checkbox(
-          key: 'route_direct',
-          label: 'Direct to TV',
-          checked: !routeThroughDesktop,
+          key: 'sender_disconnect',
+          label: 'This computer',
+          checked: !canDisconnect,
+          disabled: !canDisconnect,
         ),
-        MenuItem.checkbox(
-          key: 'route_desktop',
-          label: 'Via this desktop',
-          checked: routeThroughDesktop,
+        MenuItem.separator(),
+        if (devices.isEmpty)
+          MenuItem(
+            label:
+                savedDevices.isEmpty ? 'No saved devices' : 'No devices found',
+            disabled: true,
+          ),
+        for (final protocol in TvProtocol.values)
+          if (devices.any((device) => device.protocol == protocol)) ...[
+            if (protocol != devices.first.protocol) MenuItem.separator(),
+            MenuItem(label: protocol.label, disabled: true),
+            for (final device in devices.where((d) => d.protocol == protocol))
+              MenuItem.checkbox(
+                key: 'sender_device:${device.identityKey}',
+                label: device.name.isEmpty ? 'Unnamed device' : device.name,
+                checked: device.identityKey == activeDeviceKey,
+                disabled: device.identityKey == activeDeviceKey,
+              ),
+          ],
+        if (savedDevices.length > devices.length) ...[
+          MenuItem.separator(),
+          MenuItem(
+            label: '${savedDevices.length - devices.length} saved '
+                'not shown (offline)',
+            disabled: true,
+          ),
+        ],
+        MenuItem.separator(),
+        MenuItem.submenu(
+          label:
+              'Send mode: ${routeThroughDesktop ? 'Via this desktop' : 'Direct to TV'}',
+          submenu: Menu(items: [
+            MenuItem.checkbox(
+              key: 'route_direct',
+              label: 'Direct to TV',
+              checked: !routeThroughDesktop,
+            ),
+            MenuItem.checkbox(
+              key: 'route_desktop',
+              label: 'Via this desktop',
+              checked: routeThroughDesktop,
+            ),
+          ]),
         ),
+        MenuItem(key: 'sender_manage', label: 'Find or manage devices…'),
       ]),
     ),
-    MenuItem(
-      key: 'sender_disconnect',
-      label: 'Disconnect',
-      disabled: !canDisconnect,
-    ),
     MenuItem.separator(),
-    MenuItem(label: senderStatus, disabled: true),
-    MenuItem(label: receiverStatus, disabled: true),
+    if (receiverStatus != null) MenuItem(label: receiverStatus, disabled: true),
     MenuItem(key: 'show', label: 'Open PlayBridge'),
     if (controllerOrigin != null) ...[
       MenuItem(label: 'Controlled by $controllerOrigin', disabled: true),
@@ -246,12 +262,12 @@ class TrayController with TrayListener {
     // Tooltip + status string driven by current phase + player state.
     final phase = server.phase;
     final status = switch (phase) {
-      PairingPhase.idle => '${store.deviceName}  ·  waiting for phone',
-      PairingPhase.awaitingApproval => 'Approve connection on screen…',
-      PairingPhase.awaitingCode => 'Pairing code shown on screen…',
+      PairingPhase.idle => 'Phones: none connected',
+      PairingPhase.awaitingApproval => 'Phones: approve connection on screen…',
+      PairingPhase.awaitingCode => 'Phones: pairing code shown on screen…',
       PairingPhase.authenticated => player.queue.isNotEmpty
-          ? 'Playing: ${player.currentTitle ?? '—'}'
-          : 'Paired · idle',
+          ? 'Phones: playing ${player.currentTitle ?? '—'}'
+          : 'Phones: connected, idle',
     };
     final saved = sender.pairedTvs;
     final nearby =
@@ -262,16 +278,18 @@ class TrayController with TrayListener {
         ? reconnecting.label
         : switch (sender.state) {
             SenderConnectionState.connected =>
-              active == null ? 'Connected' : 'Connected to ${active.name}',
+              active == null ? 'device' : active.name,
             SenderConnectionState.selected => active == null
                 ? 'Destination selected'
                 : 'Selected: ${active.name}',
-            SenderConnectionState.connecting => 'Connecting…',
+            SenderConnectionState.connecting => sender.activeTv == null
+                ? 'Connecting…'
+                : 'Connecting to ${sender.activeTv!.name}…',
             SenderConnectionState.waitingForChallenge ||
             SenderConnectionState.waitingForCodeInput ||
             SenderConnectionState.verifyingCode =>
               'Pairing…',
-            _ => 'Disconnected',
+            _ => 'This computer',
           };
     final hasRemotePlayback = _hasRemotePlayback;
     final remoteTitle = hasRemotePlayback ? sender.castingTitle : null;
@@ -305,7 +323,7 @@ class TrayController with TrayListener {
 
     await trayManager.setContextMenu(buildTrayMenu(
       senderStatus: senderStatus,
-      receiverStatus: status,
+      receiverStatus: phase == PairingPhase.idle ? null : status,
       savedDevices: saved,
       nearbyDeviceKeys: nearby,
       activeDeviceKey: active?.identityKey,

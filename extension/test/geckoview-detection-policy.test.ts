@@ -267,7 +267,7 @@ test("real page API still casts and manages linked queues while detection is dis
   await flush();
   page.window.playbridge.cast({ url: "https://media.example/legacy.mp4" });
   const item = { id: "one", url: "https://media.example/one.mp4", headers: { Authorization: "fixture" } };
-  const session = await page.window.playbridge.linkCast({ items: [item], skipPreplay: true });
+  const session = await page.window.playbridge.linkCast({ items: [item], preplay: true, skipPreplay: true });
   await session.append([{ id: "two", url: "https://media.example/two.mp4" }]);
   await session.jump(1);
   await session.replace([item], 0);
@@ -277,6 +277,7 @@ test("real page API still casts and manages linked queues while detection is dis
     assert.ok(h.nativeMessages.some(message => message.type === type), type);
   }
   const open = h.nativeMessages.find(message => message.type === "linked_open");
+  assert.equal(open.payload.preplay, true);
   assert.equal(open.payload.skipPreplay, true);
   assert.equal(open.payload.items[0].headers.Authorization, "fixture");
   assert.equal(open.tabId, 7);

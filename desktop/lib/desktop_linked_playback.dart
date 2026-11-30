@@ -109,6 +109,7 @@ class DesktopLinkedPlayback extends LinkedPlaybackBackend {
       List<LinkedItem> items,
       int index,
       VisualMetadata? metadata,
+      bool preplay,
       bool skipPreplay,
       bool Function() canCommit) async {
     if (destination == 'local') {
@@ -119,7 +120,7 @@ class DesktopLinkedPlayback extends LinkedPlaybackBackend {
               media.visualMetadata = metadata;
             }
             return receiverQueueItemFromPayload(media,
-                skipPreplay: skipPreplay);
+                preplay: preplay, skipPreplay: skipPreplay);
           }).toList(),
           index,
           isRemote: true,
@@ -131,6 +132,7 @@ class DesktopLinkedPlayback extends LinkedPlaybackBackend {
     final playlist = PlaylistPayload(
         items: items.map((item) => item.media),
         startIndex: index,
+        preplay: preplay,
         skipPreplay: skipPreplay,
         visualMetadata: metadata);
     return sender.castLinkedPlaylist(playlist, canCommit: canCommit);

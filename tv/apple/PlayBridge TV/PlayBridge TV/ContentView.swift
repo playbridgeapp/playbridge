@@ -21,6 +21,8 @@ struct ContentView: View {
     @State private var currentScreen: AppScreen = .home
     @State private var settingsCategory: SettingsCategory = .playback
     @State private var playerStarted: Bool = false
+    /// The play request whose video the player has loaded. Pre-play fills its title once this matches.
+    @State private var preplayLoadedNonce: Int = -1
     @Environment(\.scenePhase) private var scenePhase
 
     private var pairingPending: Bool { server.pendingPairingRequest != nil }
@@ -97,12 +99,18 @@ struct ContentView: View {
                     : nil
 
                 ZStack {
-                    PlayerView(payload: request, isPreBuffering: isPreBuffering, stillWatching: stillWatching) {
-                        server.progressWebhook.finish(clear: true)
-                        playlistStore.clear()
-                        stillWatching.reset()
-                        withAnimation { server.currentPlayRequest = nil }
-                    }
+                    PlayerView(
+                        payload: request,
+                        isPreBuffering: isPreBuffering,
+                        stillWatching: stillWatching,
+                        onPreplayReady: { preplayLoadedNonce = server.playRequestNonce },
+                        onDismiss: {
+                            server.progressWebhook.finish(clear: true)
+                            playlistStore.clear()
+                            stillWatching.reset()
+                            withAnimation { server.currentPlayRequest = nil }
+                        }
+                    )
                     .id(server.playbackSessionID)
                     .zIndex(5)
                     .edgesIgnoringSafeArea(.all)
@@ -110,11 +118,9 @@ struct ContentView: View {
                     if isPreBuffering, request.hasVisualMetadata {
                         PrePlayView(
                             metadata: request.visualMetadata,
-                            senderName: server.currentSenderName,
                             savedPositionMs: savedPositionMs,
                             durationMs: historyEntry?.durationMs,
-                            upNextTitle: upNextItem?.titleOrNil,
-                            upNextSubtitle: upNextItem.map { _ in "Up next · \(nextIndex + 1) of \(playlistStore.items.count)" },
+                            itemLoaded: preplayLoadedNonce == server.playRequestNonce,
                             onStart: { overridePositionMs in
                                 if let overridePositionMs {
                                     var updated = request
@@ -125,7 +131,7 @@ struct ContentView: View {
                                     updated.startPositionMs = savedPositionMs
                                     server.currentPlayRequest = updated
                                 }
-                                withAnimation { playerStarted = true }
+                                withAnimation(.easeOut(duration: 0.5)) { playerStarted = true }
                             },
                             onBack: {
                                 server.progressWebhook.finish(clear: true)
@@ -135,6 +141,7 @@ struct ContentView: View {
                                 playerStarted = false
                             }
                         )
+                        .transition(.opacity)
                         .zIndex(10)
                         .edgesIgnoringSafeArea(.all)
                     }

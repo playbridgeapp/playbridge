@@ -98,6 +98,7 @@ class ProtocolJsonTest {
             createPlaylistCommandJson(
                 PlaylistPayload(
                     items = listOf(PlayPayload(url = "https://media.example/song.mp3")),
+                    preplay = true,
                     skip_preplay = true,
                 ),
             ),
@@ -105,6 +106,7 @@ class ProtocolJsonTest {
         assertTrue(parsed is com.playbridge.shared.protocol.IncomingMessage.Playlist)
         val playlist =
             (parsed as com.playbridge.shared.protocol.IncomingMessage.Playlist).payload
+        assertEquals(true, playlist.preplay)
         assertEquals(true, playlist.skip_preplay)
         assertEquals("audio", playlist.items.single().media_kind)
     }

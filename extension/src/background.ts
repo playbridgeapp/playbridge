@@ -2184,6 +2184,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (
     msg.action === "pageAccessConsentResponse" ||
+    msg.action === "pageAccessPrivateResponse" ||
     msg.action === "getPageConsentOrigins" ||
     msg.action === "revokePageConsentOrigin"
   ) {

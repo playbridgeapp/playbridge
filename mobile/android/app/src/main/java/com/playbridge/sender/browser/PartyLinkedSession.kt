@@ -90,6 +90,7 @@ internal interface LinkedSessionSink {
         items: List<LinkedPageCastItem>,
         startIndex: Int,
         metadata: VisualMetadata?,
+        preplay: Boolean,
         skipPreplay: Boolean,
     ): SinkOpenOutcome
 
@@ -327,6 +328,7 @@ internal class WatchPartyLinkedSessionSink(
         items: List<LinkedPageCastItem>,
         startIndex: Int,
         metadata: VisualMetadata?,
+        preplay: Boolean,
         skipPreplay: Boolean,
     ): SinkOpenOutcome {
         val party = gateway.currentParty()
@@ -882,6 +884,15 @@ internal class LinkedSessionEngine(
             }
             com.playbridge.shared.protocol.decodeVisualMetadataJson(it.toString())
         }
+        val preplayValue = payload?.opt("preplay")
+        val preplay = if (preplayValue == null || preplayValue == JSONObject.NULL) {
+            false
+        } else {
+            preplayValue as? Boolean ?: run {
+                result(bridgeRequestId, false, "invalid_request")
+                return
+            }
+        }
         val skipPreplayValue = payload?.opt("skipPreplay")
         val skipPreplay = if (skipPreplayValue == null || skipPreplayValue == JSONObject.NULL) {
             false
@@ -891,7 +902,7 @@ internal class LinkedSessionEngine(
                 return
             }
         }
-        when (val outcome = session.sink.replace(items, startIndex, metadata, skipPreplay)) {
+        when (val outcome = session.sink.replace(items, startIndex, metadata, preplay, skipPreplay)) {
             is SinkOpenOutcome.Failed -> {
                 result(bridgeRequestId, false, outcome.failure.code)
                 outcome.failure.endSessionReason?.let { finishSessionLocked(session, it) }

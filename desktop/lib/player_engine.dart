@@ -37,6 +37,7 @@ class QueueItem {
     this.artworkUrl,
     this.playlistBody,
     this.audioUrl,
+    this.preplay = false,
     this.skipPreplay = false,
     this.skipHistory = false,
     this.enforcePageNetworkPolicy = false,
@@ -77,7 +78,11 @@ class QueueItem {
   /// Companion demuxed audio media playlist URL (same live session), if any.
   final String? audioUrl;
 
+  /// Sender opted in to the pre-play screen. Artwork alone never shows it.
+  final bool preplay;
+
   /// Suppress the initial presentation screen without discarding visual metadata.
+  /// Wins over [preplay] when both are set.
   final bool skipPreplay;
 
   /// Sender requests no receiver history for this item, including after rerouting.

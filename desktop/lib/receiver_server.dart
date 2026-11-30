@@ -462,7 +462,12 @@ class ReceiverServer extends ChangeNotifier {
         _sendPlayerSettings(connectionId);
         _sendTimeline(connectionId);
         await _publishVolume(connectionId: connectionId);
-      case PlaylistCmd(:final items, :final startIndex, :final skipPreplay):
+      case PlaylistCmd(
+          :final items,
+          :final startIndex,
+          :final preplay,
+          :final skipPreplay
+        ):
         if (items.isEmpty || startIndex < 0 || startIndex >= items.length) {
           _completeCommand(connectionId, requestId,
               ok: false, error: 'invalid_command');
@@ -474,8 +479,8 @@ class ReceiverServer extends ChangeNotifier {
         onNewMedia?.call();
         await player.playPlaylist(
           items
-              .map((item) =>
-                  receiverQueueItemFromPayload(item, skipPreplay: skipPreplay))
+              .map((item) => receiverQueueItemFromPayload(item,
+                  preplay: preplay, skipPreplay: skipPreplay))
               .toList(),
           startIndex,
           isRemote: true,
@@ -1224,7 +1229,7 @@ class ReceiverServer extends ChangeNotifier {
 
 /// Convert wire media without losing per-cast history policy.
 QueueItem receiverQueueItemFromPayload(PlayPayload payload,
-    {bool skipPreplay = false}) {
+    {bool preplay = false, bool skipPreplay = false}) {
   if (payload.detectedByOrNull != 'linked_page' &&
       payload.detectedByOrNull != 'page_cast') {
     debugLogNetworkRequest(
@@ -1266,6 +1271,7 @@ QueueItem receiverQueueItemFromPayload(PlayPayload payload,
     artist: payload.artistOrNull,
     album: payload.albumOrNull,
     artworkUrl: payload.artworkUrlOrNull,
+    preplay: preplay,
     skipPreplay: skipPreplay,
     skipHistory: payload.skipHistory,
     enforcePageNetworkPolicy: payload.detectedByOrNull == 'page_cast' ||

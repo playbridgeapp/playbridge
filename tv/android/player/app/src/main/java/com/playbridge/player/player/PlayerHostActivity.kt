@@ -193,7 +193,12 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
     private var videoWidth = 0
     private var videoHeight = 0
     private var finishingSession = false
+    private var preplayForSession = false
     private var skipPreplayForSession = false
+
+    /** Pre-play is opt-in: the cast must ask for it, and skipPreplay still wins. */
+    private fun showsPrePlay(): Boolean =
+        preplayForSession && !skipPreplayForSession && currentMediaKind == MediaKind.VIDEO
     private var currentMediaKind by mutableStateOf(MediaKind.VIDEO)
     private var presentationPayload by mutableStateOf<PlayPayload?>(null)
     private var imageScale by mutableFloatStateOf(1f)
@@ -516,10 +521,11 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
             .getLongExtra(ServerService.EXTRA_START_POSITION, 0L)
             .takeIf { it > 0L }
         broadcastPlaylistStatus(playbackCoordinator.playlist, playbackCoordinator.index)
+        preplayForSession = intent.getBooleanExtra(ServerService.EXTRA_PREPLAY, false)
         skipPreplayForSession = intent.getBooleanExtra(ServerService.EXTRA_SKIP_PREPLAY, false)
         currentMediaKind = resolveMediaKind(playlist.items[playbackCoordinator.index])
         updateControlsForCurrentItem(
-            showPrePlay = !skipPreplayForSession && currentMediaKind == MediaKind.VIDEO,
+            showPrePlay = showsPrePlay(),
         )
         attemptedRenderers += rendererKind
         session = sessionCoordinator.begin(
@@ -1244,12 +1250,13 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
             .takeIf { it > 0L }
         resetPlaybackUi()
         broadcastPlaylistStatus(playbackCoordinator.playlist, playbackCoordinator.index)
+        preplayForSession = requestIntent.getBooleanExtra(ServerService.EXTRA_PREPLAY, false)
         skipPreplayForSession = requestIntent.getBooleanExtra(
             ServerService.EXTRA_SKIP_PREPLAY,
             false,
         )
         updateControlsForCurrentItem(
-            showPrePlay = !skipPreplayForSession && currentMediaKind == MediaKind.VIDEO,
+            showPrePlay = showsPrePlay(),
         )
         controlsViewModel.setEngine(controlsAdapter, targetKind.engineId, this)
         ServerService.notifyContextPlayer(this, targetKind.engineId)
@@ -1746,7 +1753,11 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
             // A party video loads paused; the room starts everyone together.
             val recoveryResuming = activeRecoveryResumePlaying && stallPlaybackRequested
             activeRecoveryResumePlaying = false
-            if (partyItem == null || recoveryResuming) {
+            // The pre-play screen starts playback itself when its countdown ends. Playing here would
+            // arm the renderer, and the audio would be heard once buffering ends, before the READY
+            // event lets pre-play pause it.
+            val prePlayWaiting = controlsViewModel.controlsState.value.prePlayMetadata != null
+            if ((partyItem == null || recoveryResuming) && !prePlayWaiting) {
                 stallPlaybackRequested = true
                 pendingPlayingState = true
                 renderer.play(sessionId)
@@ -1999,7 +2010,7 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
         val items = playbackCoordinator.playlist
         val index = playbackCoordinator.index
         val payloadJson = runCatching {
-            PlayerLauncher.historyPayloadJson(items, index, skipPreplayForSession)
+            PlayerLauncher.historyPayloadJson(items, index, skipPreplayForSession, preplayForSession)
         }
             .getOrDefault("")
         val visualMetadata = payload.visual_metadata
@@ -3412,7 +3423,7 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
             if (session?.sessionId != sessionId) return@launch
             controlsViewModel.setPrePlayCountdown(0)
             controlsViewModel.setPrePlay(null, clearOnlineSubs = false)
-            showTransition(R.string.player_starting, force = true)
+            showTransitionUnlessReady()
             stallPlaybackRequested = true
             pendingPlayingState = true
             runCatchingLogged(TAG, "Pre-play countdown play failed", ::logPlayerFailure) {
@@ -3421,12 +3432,28 @@ class PlayerHostActivity : ComponentActivity(), PlaybackProgressSource {
         }
     }
 
+    /**
+     * "Starting playback…" when pre-play hands over to the video. If the renderer is already ready
+     * (pre-play waits for that), the paused first frame is on screen and the video resumes at once,
+     * so the dark overlay would only hide it for a moment. A real stall still shows the buffering
+     * spinner.
+     */
+    private fun showTransitionUnlessReady() {
+        val phase = sessionCoordinator.current().phase
+        if (phase == RendererSessionPhase.READY || phase == RendererSessionPhase.PLAYING) {
+            controlsViewModel.clearPlaybackTransition()
+            refreshKeepScreenOn()
+        } else {
+            showTransition(R.string.player_starting, force = true)
+        }
+    }
+
     private fun startPrePlayNow() {
         val currentSession = session ?: return
         cancelPrePlayCountdown()
         controlsViewModel.setPrePlayCountdown(0)
         controlsViewModel.setPrePlay(null, clearOnlineSubs = false)
-        showTransition(R.string.player_starting, force = true)
+        showTransitionUnlessReady()
         stallPlaybackRequested = true
         pendingPlayingState = true
         runCatchingLogged(TAG, "Pre-play skip play failed", ::logPlayerFailure) {
