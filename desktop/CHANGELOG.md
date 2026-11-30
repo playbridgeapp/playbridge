@@ -16,6 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Failed cast notifications**: When a cast fails while the window is hidden or not focused, a system notification says why. When a TV refuses a cast, the desktop shows the reason.
 
 ### Changed
+- **Tray menu**: Devices now sit in a "Play on" submenu, with "This computer" (replaces Disconnect), Send mode and Find or manage devices inside it. Its title shows where casts go. The phones status line only appears when a phone is involved.
 - **No Recent list**: Bookmarks replace Recent for now. Stored history is kept but hidden.
 - **Updates and notices**: Updates download and install from a corner card instead of blocking the window. Failed casts and reconnecting notices are corner cards; "Stop trying" disconnects the TV and plays on this computer.
 - **Drops follow "Plays on"**: Dropped and picked files go to the chosen TV; if it's offline the app says so instead of playing locally.
