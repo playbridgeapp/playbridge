@@ -292,7 +292,7 @@ private struct BookmarkTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: TvScale.pt(10)) {
-            Button(action: onSelect) {
+            VStack(spacing: 0) {
                 ZStack(alignment: .bottomLeading) {
                     if let thumbnailURL, let uiImage = UIImage(contentsOfFile: thumbnailURL.path) {
                         Image(uiImage: uiImage)
@@ -331,11 +331,15 @@ private struct BookmarkTile: View {
                         .padding(-TvSize.focusRingGap)
                 )
             }
-            .buttonStyle(TvNoChromeButtonStyle())
+            // A plain focusable view, not a Button: a tvOS Button takes the Select press itself, so a
+            // hold on it never reached the long-press gesture.
+            .focusable()
             .focusEffectDisabled()
             .appRemoteAction(onSelect, focusChanged: { isRemoteFocused = $0 })
+            .onTapGesture(perform: onSelect)
             .onLongPressGesture(minimumDuration: 0.45, perform: onLongPress)
             .onPlayPauseCommand(perform: onLongPress)
+            .accessibilityAddTraits(.isButton)
 
             VStack(alignment: .leading, spacing: TvScale.pt(2)) {
                 Text(item.title ?? "Untitled Video")
