@@ -86,6 +86,10 @@ A website cast is played through the receiver's network policy, which refuses me
 
 Declaring an origin asks for permission; it does not grant it. The host prompts once per site (a phone prompt, or a window from the desktop browser extension), remembers the answer and re-checks it on every later request. The prompt needs a user gesture, and a site the user has not allowed at all is never asked. Without a gesture, or if the user declines, the request fails with `not_allowed`. `provideItems()` has no gesture, so a page declares every origin it will need on the call that starts the session. A refused cast looks like a failed start on the receiver, whose log shows `local-network media permission is required`.
 
+### Desktop browsers
+
+A desktop browser with the PlayBridge extension and the desktop app running gets `window.playbridge`, with `capabilities` of `{ linkedCast: 1, explicitHeaders: 1, privateNetworkOriginPermission: 1, playback: 0 }`. Because `playback` is `0`, `play()`, `getPlaybackDestination()` and `choosePlaybackDestination()` are not usable; the destination is the one chosen in the extension or the desktop app. Use `linkCast(payload)`: it returns the same linked session as on a phone (`needitems`, `provideItems()`, `replace()`, `append()`, `jump()`, `unlink()`), and site consent and private-network approval are asked in extension windows. The legacy `cast(payload)` returns nothing and forwards only the first item's `url`, `headers`, `title` and `contentType`, so a page that needs a start position, `metadata` (pre-play) or `privateNetworkOrigins` must use `linkCast`.
+
 ### Request limits
 
 Hosts validate every website request and reject it as a whole when any limit is exceeded. Item rejections use `invalid_request`; the session limit uses `resource_limit`. The error does not say which rule failed, so check requests against this table. The source of truth is `parseItems` and its constants in `mobile/android/.../browser/LinkedPageCastCoordinator.kt` and `PageCastRequest.swift` on iOS.

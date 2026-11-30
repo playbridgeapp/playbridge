@@ -9,9 +9,10 @@ A Bridged App is an ordinary website. PlayBridge opens it in its own browser
 (GeckoView on Android, WKWebView on iOS) with the toolbar hidden, and the page
 plays media through `window.playbridge`. There is no SDK or package to install.
 
-The specification is [`docs/bridged-apps.md`](../../../docs/bridged-apps.md).
-This skill is the workflow; check exact limits and behavior there instead of
-repeating them in code comments. Published at
+The specification is
+[`docs/bridged-apps.md`](https://github.com/playbridgeapp/playbridge/blob/main/docs/bridged-apps.md).
+This skill is the workflow and the rules that break casts; check exact limits
+and behavior in the spec instead of repeating them in code comments. Published at
 `https://playbridge.app/skills/bridged-apps`.
 
 ## 1. Declare the site
@@ -94,13 +95,11 @@ Rules that hosts enforce:
 - **Items** carry `id` and `url`, and optionally `title`, `contentType`,
   `startPositionMs`, `headers`, `subtitleResources` and `metadata`. Send only
   media URLs the user is allowed to play.
-- **Metadata keys are exact.** `title`, `year`, `overview`, `genres`,
-  `posterUrl`, `backdropUrl`, `logoUrl`, `season`, `episode` and
-  `episodeTitle`. Anything else (a bare `poster`, `image`, `thumbnail`) is
-  ignored. The receivers show the pre-play screen only when `metadata` has a
-  `backdropUrl` or `posterUrl`, and it draws the backdrop, with the title as
-  `logoUrl` (or as plain text without one). Send `backdropUrl` when you can.
-  Set `skipPreplay: true` on the request to go straight to playback.
+- **Metadata keys are exact:** `title`, `year`, `overview`, `genres`,
+  `posterUrl`, `backdropUrl`, `logoUrl`, `season`, `episode`, `episodeTitle`.
+  Others (a bare `poster`, `image`) are ignored. The pre-play screen appears
+  only when `metadata` has a `backdropUrl` or `posterUrl`; it draws the
+  backdrop, with `logoUrl` (else the title) over it. `skipPreplay: true` skips it.
 - **Stay inside the request limits** in the spec's *Request limits* table:
   ids of at most 128 characters (so not page URLs), 50 items per call, 200
   per session, and only allowlisted header names. A breach rejects the whole
@@ -114,30 +113,26 @@ Rules that hosts enforce:
 
 ### Media on a private network
 
-Playback of a website cast is checked by the receiver's network policy. A media
-URL on a private address (`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`, a `.local`
-name) is refused unless the user approved that origin for the site. The refusal
-is silent in the page: the receiver reports a failed cast ("couldn't play",
-"TV didn't start playback"), and its log shows `local-network media permission
-is required`. Public HTTPS media is never affected.
+A receiver refuses media on a private address (`192.168.x.x`, `10.x.x.x`,
+`172.16-31.x.x`, `.local`) unless the user approved that origin for your site.
+The page sees a failed start ("couldn't play", "TV didn't start playback"); the
+receiver's log says `local-network media permission is required`. Public HTTPS
+media is not affected. If your media API or files are on a LAN address, which
+includes the site itself when it is served from one, declare the origin on the
+call that starts the session:
 
-- **Declare the origins.** Add them to the request that starts the session:
-  `play({ destinationId, items, privateNetworkOrigins: ['http://192.168.1.33:8000'] })`
-  on a phone, or `linkCast({ items, privateNetworkOrigins: [...] })` on a phone
-  or in a desktop browser. Entries are bare origins (scheme, host, port; no
-  path, query, credentials or wildcards), at most 16, and `localhost` is
-  rejected. `append()` and `provideItems()` take the same field. The legacy
-  `cast()` takes it on phones but ignores it in a desktop browser. Include the
-  origin your own media API is served from, even when it is also the page's
-  origin: the page's own origin is not allowed by default.
-- **The user approves once per site.** The host asks (a phone prompt, or a
-  window from the desktop browser extension), remembers the answer per site and
-  re-checks it on later requests. Declaring an origin does not approve it. Ask
-  from a user gesture: without one, or if the user says no, the request fails
-  with `not_allowed` (as a whole, on a phone). `provideItems()` has no gesture,
-  so declare every origin on the call that starts the session.
-- **Test it** with the real LAN address of the media server: `localhost` is
-  rejected in `privateNetworkOrigins`, so it can't stand in for it.
+```ts
+// Phone: play({ destinationId, items, privateNetworkOrigins })
+// Desktop browser, or any host: linkCast
+await api.linkCast({ items, privateNetworkOrigins: [location.origin] });
+```
+
+- Bare origins only (scheme, host, port), at most 16, no `localhost`. The page's
+  own origin is not implied, so list it when the media is on the same server.
+- Declaring does not approve. The user is asked once per site, from a user
+  gesture; without one, or on "no", the call fails with `not_allowed`.
+  `provideItems()` has no gesture, so declare every origin up front.
+- Test with the media server's real LAN address, not `localhost`.
 
 ### Linked sessions and queues
 
@@ -168,27 +163,17 @@ session.addEventListener('ended', (e) => { /* release listeners, save final prog
 
 ### Desktop browsers (extension)
 
-A desktop browser with the PlayBridge extension gets `window.playbridge` once
-the desktop app is running. The page's code is the
-same, but the host reports fewer capabilities:
-`{ linkedCast: 1, explicitHeaders: 1, privateNetworkOriginPermission: 1, playback: 0 }`.
-
-- **Use `linkCast(payload)`.** It opens a linked session with the same
-  `needitems`, `provideItems()`, `replace()`, `append()`, `jump()` and
-  `unlink()` as on a phone. `play()`, `getPlaybackDestination()` and
-  `choosePlaybackDestination()` exist on the object but are not usable while
-  `capabilities.playback` is `0`. Feature-detect `playback` first, as above,
-  and fall back to `linkCast`. The destination is the one picked in the
-  extension or the desktop app, not chosen by the page.
-- **Don't use `cast(payload)` for anything that needs more than a URL.** On the
-  extension it sends only the first item's `url`, `headers`, `title` and
-  `contentType`: no `startPositionMs`, no `metadata` (so no pre-play) and no
-  `privateNetworkOrigins`. It also returns nothing.
-- **Consent works as on a phone,** in extension windows: the site is allowed
-  once from a user gesture, and the call fails with `not_allowed` otherwise.
-- **Check it with the extension build you changed.** An unpacked extension
-  keeps running the folder it was loaded from, so reload it from the newest
-  build, and reload the page: `window.playbridge` is missing otherwise.
+With the PlayBridge extension and the desktop app running, a desktop browser
+gets `window.playbridge`, but with `capabilities.playback: 0`. Use
+`linkCast({ items, startIndex?, metadata?, skipPreplay?, privateNetworkOrigins? })`
+(`startIndex` defaults to 0), which gives the same linked session as on a
+phone; `play()` and the destination calls are not usable. It asks the user for
+site consent itself when needed. A failure rejects with an `Error` whose `.code`
+is the reason (`not_allowed`, `user_gesture_required`, `invalid_request`, ...);
+a receiver that accepts the call but then can't play it does not reject. The legacy `cast(payload)`
+sends only the first item's `url`, `headers`, `title` and `contentType`, so
+it drops `startPositionMs`, `metadata` (no pre-play) and
+`privateNetworkOrigins`. See the spec's *Desktop browsers* section.
 
 ### Older hosts
 
@@ -226,6 +211,10 @@ into the destination flow.
 - [ ] Queues supply on `needitems`, retry failures and end only when empty.
 - [ ] Item ids are short and unique; requests fit the spec's limits table.
 - [ ] `external` destinations get one item, not a queue.
+- [ ] Media on a LAN address: `privateNetworkOrigins` is declared on the call
+      that starts the session.
+- [ ] `metadata` uses `posterUrl` and `backdropUrl`; desktop browsers use
+      `linkCast`, not `cast`.
 - [ ] No `progressWebhook`; `window.playbridge` is never assigned.
 - [ ] Tested on a real phone, both as a browser tab and as an installed app.
 
@@ -233,8 +222,9 @@ into the destination flow.
 
 When the spec and behavior disagree, the host code wins; fix the spec too.
 
-- Page API and reply shapes: `extension/src/core/page-bridge.ts` (Android) and
-  `PageCastScript.swift` (iOS)
+- Page API and reply shapes: `extension/src/core/page-bridge.ts` (Android and
+  desktop browsers) and `PageCastScript.swift` (iOS)
+- Desktop browser consent and requests: `extension/src/page-coordinator.ts`
 - Android validation, limits and `needitems`:
   `mobile/android/app/src/main/java/com/playbridge/sender/browser/LinkedPageCastCoordinator.kt`
 - Android destinations and single-item external playback:
