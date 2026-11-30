@@ -109,6 +109,7 @@ object PlayerLauncher {
             }
             putExtra(ServerService.EXTRA_IS_PLAYLIST, true)
             putExtra(ServerService.EXTRA_PLAYLIST_INDEX, safePayload.start_index)
+            putExtra(ServerService.EXTRA_PREPLAY, safePayload.preplay == true)
             putExtra(ServerService.EXTRA_SKIP_PREPLAY, safePayload.skip_preplay == true)
 
             // Playlist-level metadata wins; fall back to the start item's (single videos
@@ -182,11 +183,13 @@ object PlayerLauncher {
         items: List<PlayPayload>,
         index: Int,
         skipPreplay: Boolean = false,
+        preplay: Boolean = false,
     ): String = encodePlaylistPayloadJson(
         PlaylistPayload(
             items = items,
             start_index = index,
             skip_preplay = skipPreplay,
+            preplay = preplay,
         ),
     )
 

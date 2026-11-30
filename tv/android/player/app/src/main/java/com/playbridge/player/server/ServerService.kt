@@ -1647,6 +1647,7 @@ class ServerService : Service() {
         const val EXTRA_PREFERRED_SUBTITLE_LANG = "preferred_subtitle_lang"
         const val EXTRA_EXTERNAL_SUBTITLE_URL = "external_subtitle_url"
         const val EXTRA_MAX_BITRATE_CAP_MBPS = "max_bitrate_cap_mbps" // Double: max ABR bitrate cap for ExoPlayer
+        const val EXTRA_PREPLAY = "preplay"
         const val EXTRA_SKIP_PREPLAY = "skip_preplay"
         const val ACTION_QUEUE_ADD = "com.playbridge.player.ACTION_QUEUE_ADD"
         const val ACTION_PLAYLIST_JUMP = "com.playbridge.player.ACTION_PLAYLIST_JUMP"

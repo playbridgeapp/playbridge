@@ -21,10 +21,11 @@ class PlayerLauncherHistoryIdTest {
         val item = PlayPayload(url = "https://example.invalid/song.mp3")
 
         val payload = decodePlaylistPayloadJson(
-            PlayerLauncher.historyPayloadJson(listOf(item), 0, skipPreplay = true),
+            PlayerLauncher.historyPayloadJson(listOf(item), 0, skipPreplay = true, preplay = true),
         )
 
         assertTrue(payload?.skip_preplay == true)
+        assertTrue(payload?.preplay == true)
     }
 
     @Test

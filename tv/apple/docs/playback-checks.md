@@ -135,7 +135,7 @@ samples kept outside the repository. Reconnect the phone to refresh capabilities
   music/image first. Advance, go back, jump, append, move/remove the current item,
   clear, stop, and reconnect mid-playback. Keep one playback ID and player context
   until exit; status and every playlist item carry the current resolved media kind.
-  Pre-play appears only for video, honors skipPreplay, and cannot appear over music
+  Pre-play is opt-in (the cast sends `preplay`), appears only for video, honors skipPreplay, and cannot appear over music
   or images when the first item changes kind.
 
 Page-controlled media (`detectedBy` `page_cast` / `linked_page`): video, audio,
