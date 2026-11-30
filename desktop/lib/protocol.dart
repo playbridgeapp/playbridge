@@ -102,10 +102,11 @@ class MouseCmd extends Command {
 class PlaylistCmd extends Command {
   final List<PlayPayload> items;
   final int startIndex;
+  final bool preplay;
   final bool skipPreplay;
   final ProgressWebhook? progressWebhook;
   const PlaylistCmd(this.items, this.startIndex,
-      {this.skipPreplay = false, this.progressWebhook});
+      {this.preplay = false, this.skipPreplay = false, this.progressWebhook});
 }
 
 class PlaylistJumpCmd extends Command {
@@ -358,6 +359,7 @@ Command parseCommand(String json) {
             return PlaylistCmd(
               items,
               (payload?['startIndex'] ?? 0) as int,
+              preplay: payload?['preplay'] == true,
               skipPreplay: payload?['skipPreplay'] == true,
               progressWebhook:
                   ProgressWebhook.parse(payload?['progressWebhook']),

@@ -708,6 +708,17 @@ nonisolated struct Playbridge_PlaylistPayload: Sendable {
   /// Clears the value of `progressWebhook`. Subsequent reads from it will return its default value.
   mutating func clearProgressWebhook() {self._progressWebhook = nil}
 
+  /// Opt in to the receiver's pre-play screen. Off when omitted: artwork alone never
+  /// shows it. Needs poster or backdrop metadata. skip_preplay still wins when both are set.
+  var preplay: Bool {
+    get {_preplay ?? false}
+    set {_preplay = newValue}
+  }
+  /// Returns true if `preplay` has been explicitly set.
+  var hasPreplay: Bool {self._preplay != nil}
+  /// Clears the value of `preplay`. Subsequent reads from it will return its default value.
+  mutating func clearPreplay() {self._preplay = nil}
+
   var unknownFields = SwiftProtobuf.UnknownStorage()
 
   init() {}
@@ -715,6 +726,7 @@ nonisolated struct Playbridge_PlaylistPayload: Sendable {
   fileprivate var _visualMetadata: Playbridge_VisualMetadata? = nil
   fileprivate var _skipPreplay: Bool? = nil
   fileprivate var _progressWebhook: Playbridge_ProgressWebhook? = nil
+  fileprivate var _preplay: Bool? = nil
 }
 
 nonisolated struct Playbridge_QueueAddPayload: Sendable {
@@ -2653,7 +2665,7 @@ nonisolated extension Playbridge_PlayPayload: SwiftProtobuf.Message, SwiftProtob
 
 nonisolated extension Playbridge_PlaylistPayload: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   static let protoMessageName: String = _protobuf_package + ".PlaylistPayload"
-  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}items\0\u{3}start_index\0\u{3}visual_metadata\0\u{3}skip_preplay\0\u{3}progress_webhook\0")
+  static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}items\0\u{3}start_index\0\u{3}visual_metadata\0\u{3}skip_preplay\0\u{3}progress_webhook\0\u{1}preplay\0")
 
   mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2666,6 +2678,7 @@ nonisolated extension Playbridge_PlaylistPayload: SwiftProtobuf.Message, SwiftPr
       case 3: try { try decoder.decodeSingularMessageField(value: &self._visualMetadata) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self._skipPreplay) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._progressWebhook) }()
+      case 6: try { try decoder.decodeSingularBoolField(value: &self._preplay) }()
       default: break
       }
     }
@@ -2691,6 +2704,9 @@ nonisolated extension Playbridge_PlaylistPayload: SwiftProtobuf.Message, SwiftPr
     try { if let v = self._progressWebhook {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
     } }()
+    try { if let v = self._preplay {
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 6)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2700,6 +2716,7 @@ nonisolated extension Playbridge_PlaylistPayload: SwiftProtobuf.Message, SwiftPr
     if lhs._visualMetadata != rhs._visualMetadata {return false}
     if lhs._skipPreplay != rhs._skipPreplay {return false}
     if lhs._progressWebhook != rhs._progressWebhook {return false}
+    if lhs._preplay != rhs._preplay {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

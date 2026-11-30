@@ -35,6 +35,7 @@ void main() {
           {'url': 'https://media.example/song.mp3'}
         ],
         'startIndex': 0,
+        'preplay': true,
         'skipPreplay': true,
       },
     }));
@@ -42,6 +43,7 @@ void main() {
     expect(
       command,
       isA<PlaylistCmd>()
+          .having((value) => value.preplay, 'preplay', isTrue)
           .having((value) => value.skipPreplay, 'skipPreplay', isTrue),
     );
   });
@@ -94,6 +96,7 @@ void main() {
       },
     })) as PlaylistCmd;
 
+    expect(command.preplay, isFalse);
     expect(command.skipPreplay, isFalse);
   });
 

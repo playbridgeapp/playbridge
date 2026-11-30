@@ -66,6 +66,16 @@ public class PlaylistPayload(
     schemaIndex = 4,
   )
   public val progress_webhook: ProgressWebhook? = null,
+  /**
+   * Opt in to the receiver's pre-play screen. Off when omitted: artwork alone never
+   * shows it. Needs poster or backdrop metadata. skip_preplay still wins when both are set.
+   */
+  @field:WireField(
+    tag = 6,
+    adapter = "com.squareup.wire.ProtoAdapter#BOOL",
+    schemaIndex = 5,
+  )
+  public val preplay: Boolean? = null,
   unknownFields: ByteString = ByteString.EMPTY,
 ) : Message<PlaylistPayload, Nothing>(ADAPTER, unknownFields) {
   @field:WireField(
@@ -92,6 +102,7 @@ public class PlaylistPayload(
     if (visual_metadata != other.visual_metadata) return false
     if (skip_preplay != other.skip_preplay) return false
     if (progress_webhook != other.progress_webhook) return false
+    if (preplay != other.preplay) return false
     return true
   }
 
@@ -104,6 +115,7 @@ public class PlaylistPayload(
       result = result * 37 + (visual_metadata?.hashCode() ?: 0)
       result = result * 37 + (skip_preplay?.hashCode() ?: 0)
       result = result * 37 + (progress_webhook?.hashCode() ?: 0)
+      result = result * 37 + (preplay?.hashCode() ?: 0)
       super.hashCode = result
     }
     return result
@@ -116,6 +128,7 @@ public class PlaylistPayload(
     if (visual_metadata != null) result += """visual_metadata=$visual_metadata"""
     if (skip_preplay != null) result += """skip_preplay=$skip_preplay"""
     if (progress_webhook != null) result += """progress_webhook=$progress_webhook"""
+    if (preplay != null) result += """preplay=$preplay"""
     return result.joinToString(prefix = "PlaylistPayload{", separator = ", ", postfix = "}")
   }
 
@@ -125,9 +138,10 @@ public class PlaylistPayload(
     visual_metadata: VisualMetadata? = this.visual_metadata,
     skip_preplay: Boolean? = this.skip_preplay,
     progress_webhook: ProgressWebhook? = this.progress_webhook,
+    preplay: Boolean? = this.preplay,
     unknownFields: ByteString = this.unknownFields,
   ): PlaylistPayload = PlaylistPayload(items, start_index, visual_metadata, skip_preplay,
-      progress_webhook, unknownFields)
+      progress_webhook, preplay, unknownFields)
 
   public companion object {
     @JvmField
@@ -148,6 +162,7 @@ public class PlaylistPayload(
         size += VisualMetadata.ADAPTER.encodedSizeWithTag(3, value.visual_metadata)
         size += ProtoAdapter.BOOL.encodedSizeWithTag(4, value.skip_preplay)
         size += ProgressWebhook.ADAPTER.encodedSizeWithTag(5, value.progress_webhook)
+        size += ProtoAdapter.BOOL.encodedSizeWithTag(6, value.preplay)
         return size
       }
 
@@ -159,11 +174,13 @@ public class PlaylistPayload(
         VisualMetadata.ADAPTER.encodeWithTag(writer, 3, value.visual_metadata)
         ProtoAdapter.BOOL.encodeWithTag(writer, 4, value.skip_preplay)
         ProgressWebhook.ADAPTER.encodeWithTag(writer, 5, value.progress_webhook)
+        ProtoAdapter.BOOL.encodeWithTag(writer, 6, value.preplay)
         writer.writeBytes(value.unknownFields)
       }
 
       override fun encode(writer: ReverseProtoWriter, `value`: PlaylistPayload) {
         writer.writeBytes(value.unknownFields)
+        ProtoAdapter.BOOL.encodeWithTag(writer, 6, value.preplay)
         ProgressWebhook.ADAPTER.encodeWithTag(writer, 5, value.progress_webhook)
         ProtoAdapter.BOOL.encodeWithTag(writer, 4, value.skip_preplay)
         VisualMetadata.ADAPTER.encodeWithTag(writer, 3, value.visual_metadata)
@@ -179,6 +196,7 @@ public class PlaylistPayload(
         var visual_metadata: VisualMetadata? = null
         var skip_preplay: Boolean? = null
         var progress_webhook: ProgressWebhook? = null
+        var preplay: Boolean? = null
         val unknownFields = reader.forEachTag { tag ->
           when (tag) {
             1 -> items.add(PlayPayload.ADAPTER.decode(reader))
@@ -186,6 +204,7 @@ public class PlaylistPayload(
             3 -> visual_metadata = VisualMetadata.ADAPTER.decode(reader)
             4 -> skip_preplay = ProtoAdapter.BOOL.decode(reader)
             5 -> progress_webhook = ProgressWebhook.ADAPTER.decode(reader)
+            6 -> preplay = ProtoAdapter.BOOL.decode(reader)
             else -> reader.readUnknownField(tag)
           }
         }
@@ -195,6 +214,7 @@ public class PlaylistPayload(
           visual_metadata = visual_metadata,
           skip_preplay = skip_preplay,
           progress_webhook = progress_webhook,
+          preplay = preplay,
           unknownFields = unknownFields
         )
       }
