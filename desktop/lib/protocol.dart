@@ -262,6 +262,16 @@ PlayPayload _parsePlayPayload(Map<String, dynamic> p) {
   return proto;
 }
 
+VisualMetadata? _parseVisualMetadata(Object? raw) {
+  if (raw is! Map<String, dynamic>) return null;
+  try {
+    return VisualMetadata()
+      ..mergeFromProto3Json(raw, ignoreUnknownFields: true);
+  } catch (_) {
+    return null;
+  }
+}
+
 Command parseCommand(String json) {
   try {
     final root = jsonDecode(json);
@@ -356,6 +366,16 @@ Command parseCommand(String json) {
                 .whereType<Map<String, dynamic>>()
                 .map(_parsePlayPayload)
                 .toList();
+            // Senders put artwork on the playlist; give it to items that carry none.
+            final playlistMetadata =
+                _parseVisualMetadata(payload?['visualMetadata']);
+            if (playlistMetadata != null) {
+              for (final item in items) {
+                if (!item.hasVisualMetadata()) {
+                  item.visualMetadata = playlistMetadata;
+                }
+              }
+            }
             return PlaylistCmd(
               items,
               (payload?['startIndex'] ?? 0) as int,

@@ -6,6 +6,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import playbridge.PlayPayload
+import playbridge.PlaylistPayload
 
 class PlayerLauncherHistoryIdTest {
     @Test
@@ -34,5 +35,23 @@ class PlayerLauncherHistoryIdTest {
         val second = PlayPayload(url = "https://example.invalid/2")
 
         assertNotEquals(PlayerLauncher.historyId(listOf(first)), PlayerLauncher.historyId(listOf(second)))
+    }
+
+    @Test
+    fun `playlist artwork reaches items that carry none`() {
+        val own = playbridge.VisualMetadata(title = "Own", backdrop_url = "https://example.invalid/own.jpg")
+        val series = playbridge.VisualMetadata(title = "Series", backdrop_url = "https://example.invalid/series.jpg")
+        val payload = PlaylistPayload(
+            items = listOf(
+                PlayPayload(url = "https://example.invalid/1"),
+                PlayPayload(url = "https://example.invalid/2", visual_metadata = own),
+            ),
+            visual_metadata = series,
+        )
+
+        val merged = PlayerLauncher.withPlaylistArtwork(payload)
+
+        assertEquals(series, merged.items[0].visual_metadata)
+        assertEquals(own, merged.items[1].visual_metadata)
     }
 }

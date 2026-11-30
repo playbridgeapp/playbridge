@@ -58,7 +58,7 @@ object PlayerLauncher {
         playbackContext: PlaybackContext? = null,
     ): Intent {
         val requestId = playbackRequestIds.incrementAndGet()
-        val safePayload = ServerService.preparePlaybackWebhook(payload, requestId)
+        val safePayload = withPlaylistArtwork(ServerService.preparePlaybackWebhook(payload, requestId))
         // The coordinator/engine reads the live queue from PlaylistStore — set it here so
         // both callers get identical queue setup.
         PlaylistStore.currentPlaylist = safePayload.items
@@ -148,6 +148,18 @@ object PlayerLauncher {
         }
         val pageControlled = firstItem?.isPageControlledMedia() == true
         return if (desired == "mpv" && pageControlled && !proxyAvailable) "exo" else desired
+    }
+
+    /**
+     * Senders put artwork on the playlist wrapper; the receiver reads it per item. Give it to
+     * the items that carry none, so the pre-play screen has something to draw.
+     */
+    internal fun withPlaylistArtwork(payload: PlaylistPayload): PlaylistPayload {
+        val artwork = payload.visual_metadata ?: return payload
+        if (payload.items.none { it.visual_metadata == null }) return payload
+        return payload.copy(
+            items = payload.items.map { if (it.visual_metadata == null) it.copy(visual_metadata = artwork) else it },
+        )
     }
 
     /** Resolve a playlist across the main/MPV process boundary. */

@@ -1679,7 +1679,12 @@ class WebSocketServer: ObservableObject {
 
     private func handlePlaylist(_ payload: Playbridge_PlaylistPayload, requestID: String?, connection: NWConnection) {
         let indexed = payload.items.enumerated().filter { $0.element.validURL != nil }
-        let valid = indexed.map(\.element)
+        // Senders put artwork on the playlist; give it to items that carry none.
+        let valid = indexed.map { entry -> Playbridge_PlayPayload in
+            var item = entry.element
+            if !item.hasVisualMetadata, payload.hasVisualMetadata { item.visualMetadata = payload.visualMetadata }
+            return item
+        }
         let startIndex = indexed.firstIndex { $0.offset == Int(payload.startIndex) } ?? 0
         print("WebSocket Playlist: \(valid.count)/\(payload.items.count) items, startIndex: \(payload.startIndex)")
         for (index, item) in valid.enumerated() {
