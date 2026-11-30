@@ -11,6 +11,7 @@ import {
   approveOrigin,
   revokeOrigin,
   getApprovedPrivateOrigins,
+  approvePrivateOrigins,
   getApprovedOrigins,
 } from "./core/page-consent";
 import {
@@ -41,6 +42,14 @@ export class PageCoordinator {
   private tabNavGenerations = new Map<number, number>();
   private pagePorts = new Set<any>();
   private pendingConsentPrompts = new Map<
+    string,
+    {
+      resolve: (allowed: boolean) => void;
+      windowId?: number;
+    }
+  >();
+  /** Prompts asking to allow a site's media on private network addresses. */
+  private pendingPrivatePrompts = new Map<
     string,
     {
       resolve: (allowed: boolean) => void;
@@ -128,6 +137,12 @@ export class PageCoordinator {
         for (const [origin, pending] of this.pendingConsentPrompts) {
           if (pending.windowId === windowId) {
             this.pendingConsentPrompts.delete(origin);
+            pending.resolve(false);
+          }
+        }
+        for (const [origin, pending] of this.pendingPrivatePrompts) {
+          if (pending.windowId === windowId) {
+            this.pendingPrivatePrompts.delete(origin);
             pending.resolve(false);
           }
         }
@@ -382,6 +397,106 @@ export class PageCoordinator {
     }
   }
 
+  /**
+   * Asks the user to let `origin` play media from private network addresses.
+   * Closing the window denies.
+   */
+  public async promptPrivateOrigins(
+    origin: string,
+    privateOrigins: string[],
+  ): Promise<boolean> {
+    const norm = originFromUrl(origin);
+    if (!norm) return false;
+
+    const existing = this.pendingPrivatePrompts.get(norm);
+    if (existing) {
+      // One prompt per site at a time; a second request waits for its answer
+      // and then re-checks what is still missing.
+      return new Promise<boolean>((resolve) => {
+        const prevResolve = existing.resolve;
+        existing.resolve = (allowed) => {
+          prevResolve(allowed);
+          resolve(allowed);
+        };
+      });
+    }
+
+    return new Promise<boolean>(async (resolve) => {
+      const entry = { resolve, windowId: undefined as number | undefined };
+      this.pendingPrivatePrompts.set(norm, entry);
+
+      try {
+        const popupUrl = browser.runtime.getURL(
+          `ui/page-access.html?origin=${encodeURIComponent(norm)}&mode=private` +
+            `&private=${encodeURIComponent(JSON.stringify(privateOrigins))}`,
+        );
+        const win = await browser.windows.create({
+          url: popupUrl,
+          type: "popup",
+          width: 420,
+          height: 560,
+        });
+        entry.windowId = win.id;
+      } catch (err) {
+        this.pendingPrivatePrompts.delete(norm);
+        resolve(false);
+      }
+    });
+  }
+
+  public getPendingPrivatePromptWindowId(origin: string): number | undefined {
+    const norm = originFromUrl(origin);
+    if (!norm) return undefined;
+    return this.pendingPrivatePrompts.get(norm)?.windowId;
+  }
+
+  public resolvePrivatePrompt(origin: string, allowed: boolean): void {
+    const norm = originFromUrl(origin);
+    if (!norm) return;
+    const entry = this.pendingPrivatePrompts.get(norm);
+    if (entry) {
+      this.pendingPrivatePrompts.delete(norm);
+      entry.resolve(allowed);
+    }
+  }
+
+  /**
+   * True when every private origin the page asked for is approved for it,
+   * asking the user for the missing ones. Declaring an origin never approves
+   * it. Only an already approved site is asked, and only with a user gesture;
+   * a request without one (such as more items for a queue) fails instead.
+   */
+  private async ensurePrivateOrigins(
+    origin: string,
+    requested: string[] | undefined,
+    userActivation: boolean | null | undefined,
+  ): Promise<boolean> {
+    if (!requested || requested.length === 0) return true;
+    if (!(await isOriginApproved(browser.storage.local, origin))) return false;
+
+    const missingFor = async (): Promise<string[]> => {
+      const approved = new Set(
+        (await getApprovedPrivateOrigins(browser.storage.local, origin)).map(
+          (value) => normalizeOrigin(value) ?? value,
+        ),
+      );
+      return requested.filter((value) => !approved.has(normalizeOrigin(value) ?? value));
+    };
+
+    let missing = await missingFor();
+    if (missing.length === 0) return true;
+    if (userActivation !== true) return false;
+
+    const allowed = await this.promptPrivateOrigins(origin, missing);
+    if (!allowed) return false;
+    // A prompt answered for another request may have covered only some of ours.
+    missing = await missingFor();
+    if (missing.length > 0) {
+      await approvePrivateOrigins(browser.storage.local, origin, missing);
+    }
+    return true;
+  }
+
   public async openPicker(origin: string): Promise<void> {
     const norm = originFromUrl(origin) ?? origin;
     try {
@@ -567,6 +682,9 @@ export class PageCoordinator {
         !state.selection || state.selection.kind === "local"
           ? "local"
           : state.selection.id;
+      if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
+        return { ok: false, error: "not_allowed" };
+      }
       const allowedPrivateOrigins = await getApprovedPrivateOrigins(
         browser.storage.local,
         origin,
@@ -641,6 +759,9 @@ export class PageCoordinator {
         consented = true;
       }
 
+      if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
+        return { ok: false, error: "not_allowed" };
+      }
       const allowedPrivateOrigins = await getApprovedPrivateOrigins(
         browser.storage.local,
         origin,
@@ -726,6 +847,9 @@ export class PageCoordinator {
     if (operation === "replace") {
       const norm = normalizeLinkedPageCastPayload(rawPayload);
       if (!norm) return { ok: false, error: "invalid_request" };
+      if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
+        return { ok: false, error: "not_allowed" };
+      }
       const allowedPrivateOrigins = await getApprovedPrivateOrigins(
         browser.storage.local,
         origin,
@@ -745,6 +869,9 @@ export class PageCoordinator {
     if (operation === "append") {
       const norm = normalizeLinkedAppendPayload(rawPayload);
       if (!norm) return { ok: false, error: "invalid_request" };
+      if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
+        return { ok: false, error: "not_allowed" };
+      }
       const allowedPrivateOrigins = await getApprovedPrivateOrigins(
         browser.storage.local,
         origin,
@@ -770,6 +897,9 @@ export class PageCoordinator {
     if (operation === "supply") {
       const norm = normalizeLinkedSupplyPayload(rawPayload);
       if (!norm) return { ok: false, error: "invalid_request" };
+      if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
+        return { ok: false, error: "not_allowed" };
+      }
       const allowedPrivateOrigins = await getApprovedPrivateOrigins(
         browser.storage.local,
         origin,
@@ -831,6 +961,22 @@ export function handlePrivilegedRuntimeMessage(
     }
     const allowed = Boolean(msg.allowed);
     coord.resolveConsentPrompt(origin, allowed);
+    sendResponse({ ok: true });
+    return true;
+  }
+
+  if (msg.action === "pageAccessPrivateResponse") {
+    const origin = msg.origin as string;
+    const coord = coordInstance ?? initPageCoordinator();
+    const pendingWindowId = coord.getPendingPrivatePromptWindowId(origin);
+    if (
+      pendingWindowId == null ||
+      sender.tab?.windowId == null ||
+      sender.tab.windowId !== pendingWindowId
+    ) {
+      return true;
+    }
+    coord.resolvePrivatePrompt(origin, Boolean(msg.allowed));
     sendResponse({ ok: true });
     return true;
   }

@@ -23,6 +23,12 @@ const consentTitle = document.getElementById("consent-prompt-title");
 const consentAllowBtn = document.getElementById("consent-allow-btn");
 const consentDenyBtn = document.getElementById("consent-deny-btn");
 
+const privateView = document.getElementById("private-view");
+const privateTitle = document.getElementById("private-prompt-title");
+const privateList = document.getElementById("private-origins-list");
+const privateAllowBtn = document.getElementById("private-allow-btn");
+const privateDenyBtn = document.getElementById("private-deny-btn");
+
 const pickerOriginLabel = document.getElementById("picker-origin-label");
 const devicesList = document.getElementById("devices-list");
 const pickerDoneBtn = document.getElementById("picker-done-btn");
@@ -37,9 +43,56 @@ let showOfflinePicker = false;
 // Initialize view
 if (mode === "picker") {
   showPickerView();
+} else if (mode === "private") {
+  showPrivateView();
 } else {
   showConsentView();
 }
+
+/** The private origins the site asked for, from the window's own URL. */
+function requestedPrivateOrigins(): string[] {
+  try {
+    const parsed = JSON.parse(urlParams.get("private") || "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => originFromUrl(value))
+      .filter((value): value is string => !!value)
+      .slice(0, 16);
+  } catch {
+    return [];
+  }
+}
+
+function showPrivateView(): void {
+  consentView?.classList.add("hidden");
+  pickerView?.classList.add("hidden");
+  privateView?.classList.remove("hidden");
+
+  if (privateTitle) {
+    privateTitle.textContent = `Allow ${displayOrigin(origin)} to play media from your network?`;
+  }
+  if (privateList) {
+    privateList.textContent = "";
+    for (const value of requestedPrivateOrigins()) {
+      const item = document.createElement("li");
+      // The full origin, port included: it is what the user is approving.
+      item.textContent = value;
+      privateList.appendChild(item);
+    }
+  }
+}
+
+function answerPrivate(allowed: boolean): void {
+  browser.runtime
+    .sendMessage({ action: "pageAccessPrivateResponse", origin, allowed })
+    .finally(() => {
+      window.close();
+    });
+}
+
+privateAllowBtn?.addEventListener("click", () => answerPrivate(true));
+privateDenyBtn?.addEventListener("click", () => answerPrivate(false));
 
 function showConsentView(): void {
   consentView?.classList.remove("hidden");
