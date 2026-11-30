@@ -1078,10 +1078,33 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKNavigationDe
             }
             return
         }
+        // A link straight to a media file that the host sends as an attachment never loads a page,
+        // so nothing would offer it for casting. Offer it first; the download prompt still follows.
+        if response.isForMainFrame,
+           BrowserDirectMedia.isMedia(mimeType: response.response.mimeType,
+                                      suggestedFilename: response.response.suggestedFilename,
+                                      url: response.response.url) {
+            offerDirectMediaForCasting(response.response)
+        }
         confirmDownload(filename: response.response.suggestedFilename, url: response.response.url,
                         bytes: response.response.expectedContentLength) { accepted in
             decisionHandler(accepted ? .download : .cancel)
         }
+    }
+
+    /// Reports a media file the browser is about to download as a detected video, so Play on TV
+    /// shows for it. The address that was opened is reported rather than the redirect's final link,
+    /// which is signed and expires.
+    private func offerDirectMediaForCasting(_ response: URLResponse) {
+        let opened = requestedAddress.isEmpty ? nil : URL(string: requestedAddress)
+        guard let url = opened ?? response.url else { return }
+        var body: [String: Any] = [
+            "type": "video",
+            "url": url.absoluteString,
+            "detectedBy": BrowserDirectMedia.detectedBy(mimeType: response.mimeType),
+        ]
+        if let type = response.mimeType, type != "application/octet-stream" { body["contentType"] = type }
+        detector.ingest(body)
     }
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
         onDownload?(download, webView)
