@@ -146,16 +146,18 @@ Future<void> main(List<String> args) async {
     HistoryStore.load(),
     TvConnectionStore.load(),
   ]);
-  runApp(ReceiverApp(
-    store: results[0] as PairingStore,
-    history: results[1] as HistoryStore,
-    tvStore: results[2] as TvConnectionStore,
-    instanceCoordinator: instanceCoordinator,
-    // "Play on TV" cold-start: the cast helper launches the app with these when
-    // it isn't already running. The app casts the file once a TV connects.
-    initialCastFile: launchRequest.castFile,
-    initialCastTitle: launchRequest.castTitle,
-  ));
+  runApp(
+    ReceiverApp(
+      store: results[0] as PairingStore,
+      history: results[1] as HistoryStore,
+      tvStore: results[2] as TvConnectionStore,
+      instanceCoordinator: instanceCoordinator,
+      // "Play on TV" cold-start: the cast helper launches the app with these when
+      // it isn't already running. The app casts the file once a TV connects.
+      initialCastFile: launchRequest.castFile,
+      initialCastTitle: launchRequest.castTitle,
+    ),
+  );
 }
 
 // Keyboard shortcuts
@@ -246,8 +248,9 @@ class ReceiverApp extends StatefulWidget {
 }
 
 class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
-  final FocusNode _keyboardFocusNode =
-      FocusNode(debugLabel: 'desktop-shortcuts');
+  final FocusNode _keyboardFocusNode = FocusNode(
+    debugLabel: 'desktop-shortcuts',
+  );
   late final PlayerController _player;
   late final MemoryDiagnostics _memoryDiagnostics;
   late final ReceiverServer _server;
@@ -280,6 +283,9 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
   // restore once playback starts (video buffers muted behind the overlay).
   QueueItem? _prePlayItem;
   double? _prePlayPrevVolume;
+
+  /// The video is held paused at its start while the pre-play screen counts down.
+  bool _prePlayHeld = false;
 
   /// The pre-play screen is lifting: it fades out over [_prePlayFade], then goes.
   bool _prePlayLeaving = false;
@@ -376,10 +382,10 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
   }
 
   SkipAutoPrefs get _skipAutoPrefs => SkipAutoPrefs(
-        intro: widget.store.autoSkipIntro,
-        recap: widget.store.autoSkipRecap,
-        outro: widget.store.autoSkipOutro,
-      );
+    intro: widget.store.autoSkipIntro,
+    recap: widget.store.autoSkipRecap,
+    outro: widget.store.autoSkipOutro,
+  );
 
   void _syncSkipSegments() {
     QueueItem? item;
@@ -411,20 +417,22 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
         )) {
       return;
     }
-    unawaited(_skipFetcher
-        .fetch(
-      provider: widget.store.skipSegmentsProvider,
-      imdbId: item.imdbId,
-      tmdbId: item.tmdbId,
-      season: item.season,
-      episode: item.episode,
-      introDbApiKey: widget.store.introDbApiKey,
-    )
-        .then((segments) {
-      if (!mounted || gen != _skipFetchGen) return;
-      setState(() => _skipSegments = segments);
-      _player.publishSkipSegments(segments);
-    }));
+    unawaited(
+      _skipFetcher
+          .fetch(
+            provider: widget.store.skipSegmentsProvider,
+            imdbId: item.imdbId,
+            tmdbId: item.tmdbId,
+            season: item.season,
+            episode: item.episode,
+            introDbApiKey: widget.store.introDbApiKey,
+          )
+          .then((segments) {
+            if (!mounted || gen != _skipFetchGen) return;
+            setState(() => _skipSegments = segments);
+            _player.publishSkipSegments(segments);
+          }),
+    );
   }
 
   void _performSkip(SkipSegment segment) {
@@ -484,9 +492,11 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
       deviceName: () => widget.store.deviceName,
     );
     _server.onWatchTogetherJoin = _together.joinFromPhone;
-    _togetherToasts = _together.toasts.listen((message) => _messengerKey
-        .currentState
-        ?.showSnackBar(SnackBar(content: Text(message))));
+    _togetherToasts = _together.toasts.listen(
+      (message) => _messengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text(message)),
+      ),
+    );
     _extBridge = ExtensionBridge(
       _sender,
       _player,
@@ -499,9 +509,13 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
         if (!_together.isInParty) return null;
         if (url.isEmpty) return '';
         final message = _together.shareVideo(
-            url: url, title: title, headers: headers ?? const {});
-        _messengerKey.currentState
-            ?.showSnackBar(SnackBar(content: Text(message)));
+          url: url,
+          title: title,
+          headers: headers ?? const {},
+        );
+        _messengerKey.currentState?.showSnackBar(
+          SnackBar(content: Text(message)),
+        );
         return message;
       },
       onShowApp: (pairId) async {
@@ -511,10 +525,12 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
           if (tv.identityKey == pairId) {
             // The existing Send to TV view displays the SAS/PIN stages.
             unawaited(
-                _sender.connectToDiscovered(tv).catchError((Object error) {
-              debugPrint(
-                  '[ext-bridge] pairing connect failed: ${error.runtimeType}');
-            }));
+              _sender.connectToDiscovered(tv).catchError((Object error) {
+                debugPrint(
+                  '[ext-bridge] pairing connect failed: ${error.runtimeType}',
+                );
+              }),
+            );
             break;
           }
         }
@@ -590,8 +606,9 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
 
   bool _senderWasCasting = false;
   String? _lastReportedPlaybackError;
-  late final _playbackErrorNotifier =
-      PlaybackErrorNotifier(onClick: () => unawaited(_showSenderScreen()));
+  late final _playbackErrorNotifier = PlaybackErrorNotifier(
+    onClick: () => unawaited(_showSenderScreen()),
+  );
   bool _wasStillWatchingPrompting = false;
 
   void _handleStillWatchingChange() {
@@ -688,14 +705,17 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
       unawaited(_sender.castLocalFile(file, title: title));
       return;
     }
-    final name = title ??
+    final name =
+        title ??
         (file.uri.pathSegments.isNotEmpty ? file.uri.pathSegments.last : path);
-    unawaited(_player.playUrl(
-      file.uri.toString(),
-      title: name,
-      isRemote: true,
-      localUserInitiated: true,
-    ));
+    unawaited(
+      _player.playUrl(
+        file.uri.toString(),
+        title: name,
+        isRemote: true,
+        localUserInitiated: true,
+      ),
+    );
   }
 
   /// Casts from the browser extension usually happen while this window is
@@ -750,11 +770,13 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
 
   /// Show the pre-play screen for remote casts that opt in with `preplay` and
   /// carry visual metadata.
-  /// The video keeps buffering underneath, muted; volume is restored on start.
+  /// The video loads underneath, muted, and is held paused once it is ready;
+  /// start resumes it and restores the volume.
   void _maybeShowPrePlay() {
     final idx = _player.currentIndex;
-    final item =
-        (idx >= 0 && idx < _player.queue.length) ? _player.queue[idx] : null;
+    final item = (idx >= 0 && idx < _player.queue.length)
+        ? _player.queue[idx]
+        : null;
     if (item == null ||
         item.mediaKind != MediaKind.video ||
         !item.preplay ||
@@ -763,6 +785,7 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
       return;
     }
     _prePlayPrevVolume ??= _player.volume;
+    _prePlayHeld = false;
     unawaited(_player.setVolume(0));
     _prePlayLeaveTimer?.cancel();
     setState(() {
@@ -775,6 +798,10 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
     final prev = _prePlayPrevVolume;
     _prePlayPrevVolume = null;
     if (prev != null) unawaited(_player.setVolume(prev));
+    if (_prePlayHeld) {
+      _prePlayHeld = false;
+      if (_player.queue.isNotEmpty) unawaited(_player.resume());
+    }
     if (_prePlayItem == null || !mounted) return;
     _prePlayLeaveTimer?.cancel();
     if (!fade) {
@@ -831,6 +858,11 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
         _player.state == 'playing' &&
         !_player.isOpening) {
       _startedItem = _currentItem;
+      // Ready: hold the first frame instead of letting the video play behind the screen.
+      if (_prePlayItem != null && !_prePlayLeaving) {
+        _prePlayHeld = true;
+        unawaited(_player.pause());
+      }
     }
     final chromePlaying = _playing && _started;
     if (chromePlaying != _lastChromePlaying) {
@@ -853,17 +885,19 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
           _lastTrackedUrl = null;
         } else if (historyUrl != _lastTrackedUrl) {
           _lastTrackedUrl = historyUrl;
-          unawaited(widget.history.addOrBump(
-            skipHistory: item.skipHistory,
-            url: historyUrl,
-            title: item.title,
-            playlistBody: item.playlistBody,
-            audioUrl: item.audioUrl,
-            headers: item.originalHeaders ?? item.headers,
-            contentType: item.contentType,
-            mediaKind: item.mediaKind.wireValue,
-            displayDurationMs: item.displayDurationMs,
-          ));
+          unawaited(
+            widget.history.addOrBump(
+              skipHistory: item.skipHistory,
+              url: historyUrl,
+              title: item.title,
+              playlistBody: item.playlistBody,
+              audioUrl: item.audioUrl,
+              headers: item.originalHeaders ?? item.headers,
+              contentType: item.contentType,
+              mediaKind: item.mediaKind.wireValue,
+              displayDurationMs: item.displayDurationMs,
+            ),
+          );
         }
       }
     }
@@ -897,9 +931,11 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
   PairingPhase _lastPairingPhase = PairingPhase.idle;
   void _handlePairingPrompt() {
     final phase = _server.phase;
-    final pairing = phase == PairingPhase.awaitingCode ||
+    final pairing =
+        phase == PairingPhase.awaitingCode ||
         phase == PairingPhase.awaitingApproval;
-    final wasPairing = _lastPairingPhase == PairingPhase.awaitingCode ||
+    final wasPairing =
+        _lastPairingPhase == PairingPhase.awaitingCode ||
         _lastPairingPhase == PairingPhase.awaitingApproval;
     _lastPairingPhase = phase;
     if (!pairing || wasPairing) return;
@@ -1009,15 +1045,18 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
           .map((a) => a.address)
           .where((a) => !a.startsWith('169.254.'))
           .toList();
-      setState(() =>
-          _hostInfo = addrs.isEmpty ? 'no LAN address' : addrs.join(', '));
+      setState(
+        () => _hostInfo = addrs.isEmpty ? 'no LAN address' : addrs.join(', '),
+      );
     } catch (_) {
       setState(() => _hostInfo = 'unknown');
     }
   }
 
-  void _showOsd(String message,
-      {Duration duration = const Duration(milliseconds: 1100)}) {
+  void _showOsd(
+    String message, {
+    Duration duration = const Duration(milliseconds: 1100),
+  }) {
     _osdTimer?.cancel();
     if (!mounted) return;
     setState(() => _osdMessage = message);
@@ -1059,8 +1098,9 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
       return;
     }
     final state = _player.state;
-    _clickWasPlaying =
-        state == 'paused' ? false : PlayerChromePolicy.isPlaying(state);
+    _clickWasPlaying = state == 'paused'
+        ? false
+        : PlayerChromePolicy.isPlaying(state);
     _togglePlayPause();
   }
 
@@ -1188,9 +1228,11 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
     if (toTv ?? playsOnTv(_sender)) {
       if (!await _ensureTvReady()) return;
       if (files.isNotEmpty) {
-        unawaited(_sender.castLocalFiles(files).then((ok) {
-          if (!ok) _showOsd(_sender.lastCastError ?? 'Cast failed');
-        }));
+        unawaited(
+          _sender.castLocalFiles(files).then((ok) {
+            if (!ok) _showOsd(_sender.lastCastError ?? 'Cast failed');
+          }),
+        );
       }
       for (final u in urls) {
         unawaited(_sender.castUrl(u));
@@ -1214,8 +1256,9 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
       for (final f in files)
         QueueItem(
           url: f.uri.toString(),
-          title:
-              f.uri.pathSegments.isNotEmpty ? f.uri.pathSegments.last : f.path,
+          title: f.uri.pathSegments.isNotEmpty
+              ? f.uri.pathSegments.last
+              : f.path,
           localUserInitiated: true,
         ),
     ];
@@ -1227,14 +1270,16 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
   Future<void> _playHistoryItem(PlayHistoryItem item) async {
     if (playsOnTv(_sender)) {
       if (!await _ensureTvReady()) return;
-      unawaited(_sender.castUrl(
-        item.url,
-        headers: item.headers,
-        title: item.title,
-        contentType: item.contentType,
-        playlistBody: item.playlistBody,
-        audioUrl: item.audioUrl,
-      ));
+      unawaited(
+        _sender.castUrl(
+          item.url,
+          headers: item.headers,
+          title: item.title,
+          contentType: item.contentType,
+          playlistBody: item.playlistBody,
+          audioUrl: item.audioUrl,
+        ),
+      );
       _showOsd('Casting\u2026');
       setState(() {
         _dest = _Dest.nowCasting;
@@ -1242,17 +1287,19 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
       });
       return;
     }
-    unawaited(_player.playUrl(
-      item.url,
-      title: item.title,
-      headers: item.headers,
-      playlistBody: item.playlistBody,
-      audioUrl: item.audioUrl,
-      contentType: item.contentType,
-      declaredMediaKind: item.mediaKind,
-      displayDurationMs: item.displayDurationMs,
-      localUserInitiated: true,
-    ));
+    unawaited(
+      _player.playUrl(
+        item.url,
+        title: item.title,
+        headers: item.headers,
+        playlistBody: item.playlistBody,
+        audioUrl: item.audioUrl,
+        contentType: item.contentType,
+        declaredMediaKind: item.mediaKind,
+        displayDurationMs: item.displayDurationMs,
+        localUserInitiated: true,
+      ),
+    );
   }
 
   /// What is playing now, if it can be bookmarked. Every kind of cast can,
@@ -1274,10 +1321,11 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
     } else {
       // Use the cast's own artwork when it has some; otherwise keep a frame
       // of the video as the card's picture.
-      final artwork = [item.backdropUrl, item.posterUrl, item.artworkUrl]
-          .whereType<String>()
-          .where((u) => u.isNotEmpty)
-          .firstOrNull;
+      final artwork = [
+        item.backdropUrl,
+        item.posterUrl,
+        item.artworkUrl,
+      ].whereType<String>().where((u) => u.isNotEmpty).firstOrNull;
       String? thumbnail;
       if (artwork == null && item.mediaKind == MediaKind.video) {
         final frame = await _player.engine.captureFrame();
@@ -1304,9 +1352,9 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
   }
 
   void _openDevices() => setState(() {
-        _dest = _Dest.devices;
-        _showingVideo = false;
-      });
+    _dest = _Dest.devices;
+    _showingVideo = false;
+  });
 
   @override
   void dispose() {
@@ -1375,661 +1423,684 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-        title: 'PlayBridge Desktop',
-        scaffoldMessengerKey: _messengerKey,
-        debugShowCheckedModeBanner: false,
-        theme: buildPbTheme(),
-        home: Shortcuts(
-          shortcuts: {
-            const SingleActivator(LogicalKeyboardKey.space):
-                const PlayPauseIntent(),
+      title: 'PlayBridge Desktop',
+      scaffoldMessengerKey: _messengerKey,
+      debugShowCheckedModeBanner: false,
+      theme: buildPbTheme(),
+      home: Shortcuts(
+        shortcuts: {
+          const SingleActivator(LogicalKeyboardKey.space):
+              const PlayPauseIntent(),
 
-            const SingleActivator(LogicalKeyboardKey.arrowUp):
-                const VolumeUpIntent(),
-            const SingleActivator(LogicalKeyboardKey.arrowDown):
-                const VolumeDownIntent(),
-            // mpv convention: `[` slower, `]` faster.
-            const SingleActivator(LogicalKeyboardKey.bracketLeft):
-                const SpeedDownIntent(),
-            const SingleActivator(LogicalKeyboardKey.bracketRight):
-                const SpeedUpIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyZ):
-                const CycleScalingIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyG):
-                const SubtitleDelayMinusIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyH):
-                const SubtitleDelayPlusIntent(),
-            // mpv convention: PageUp / PageDown jump between chapters.
-            const SingleActivator(LogicalKeyboardKey.pageUp):
-                const PreviousChapterIntent(),
-            const SingleActivator(LogicalKeyboardKey.pageDown):
-                const NextChapterIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyI):
-                const StatsToggleIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyL):
-                const LoopToggleIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyB):
-                const BookmarkIntent(),
-            const SingleActivator(LogicalKeyboardKey.keyF):
-                const ToggleFullScreenIntent(),
-            // `?` is Shift+/ on US keyboards.
-            const SingleActivator(LogicalKeyboardKey.slash, shift: true):
-                const ShowShortcutsIntent(),
-            const SingleActivator(LogicalKeyboardKey.slash):
-                const ShowShortcutsIntent(),
+          const SingleActivator(LogicalKeyboardKey.arrowUp):
+              const VolumeUpIntent(),
+          const SingleActivator(LogicalKeyboardKey.arrowDown):
+              const VolumeDownIntent(),
+          // mpv convention: `[` slower, `]` faster.
+          const SingleActivator(LogicalKeyboardKey.bracketLeft):
+              const SpeedDownIntent(),
+          const SingleActivator(LogicalKeyboardKey.bracketRight):
+              const SpeedUpIntent(),
+          const SingleActivator(LogicalKeyboardKey.keyZ):
+              const CycleScalingIntent(),
+          const SingleActivator(LogicalKeyboardKey.keyG):
+              const SubtitleDelayMinusIntent(),
+          const SingleActivator(LogicalKeyboardKey.keyH):
+              const SubtitleDelayPlusIntent(),
+          // mpv convention: PageUp / PageDown jump between chapters.
+          const SingleActivator(LogicalKeyboardKey.pageUp):
+              const PreviousChapterIntent(),
+          const SingleActivator(LogicalKeyboardKey.pageDown):
+              const NextChapterIntent(),
+          const SingleActivator(LogicalKeyboardKey.keyI):
+              const StatsToggleIntent(),
+          const SingleActivator(LogicalKeyboardKey.keyL):
+              const LoopToggleIntent(),
+          const SingleActivator(LogicalKeyboardKey.keyB):
+              const BookmarkIntent(),
+          const SingleActivator(LogicalKeyboardKey.keyF):
+              const ToggleFullScreenIntent(),
+          // `?` is Shift+/ on US keyboards.
+          const SingleActivator(LogicalKeyboardKey.slash, shift: true):
+              const ShowShortcutsIntent(),
+          const SingleActivator(LogicalKeyboardKey.slash):
+              const ShowShortcutsIntent(),
+        },
+        child: Actions(
+          actions: {
+            PlayPauseIntent: CallbackAction<PlayPauseIntent>(
+              onInvoke: (_) {
+                _togglePlayPause();
+                return null;
+              },
+            ),
+            SeekForwardIntent: CallbackAction<SeekForwardIntent>(
+              onInvoke: (_) {
+                _seekBy(10000, osd: '≫ 10s');
+                return null;
+              },
+            ),
+            SeekBackwardIntent: CallbackAction<SeekBackwardIntent>(
+              onInvoke: (_) {
+                _seekBy(-10000, osd: '≪ 10s');
+                return null;
+              },
+            ),
+            PreviousChapterIntent: CallbackAction<PreviousChapterIntent>(
+              onInvoke: (_) {
+                _jumpChapter(forward: false);
+                return null;
+              },
+            ),
+            NextChapterIntent: CallbackAction<NextChapterIntent>(
+              onInvoke: (_) {
+                _jumpChapter(forward: true);
+                return null;
+              },
+            ),
+            VolumeUpIntent: CallbackAction<VolumeUpIntent>(
+              onInvoke: (_) {
+                _nudgeVolume(0.05);
+                return null;
+              },
+            ),
+            VolumeDownIntent: CallbackAction<VolumeDownIntent>(
+              onInvoke: (_) {
+                _nudgeVolume(-0.05);
+                return null;
+              },
+            ),
+            SpeedDownIntent: CallbackAction<SpeedDownIntent>(
+              onInvoke: (_) {
+                _stepPlaybackSpeed(-1);
+                return null;
+              },
+            ),
+            SpeedUpIntent: CallbackAction<SpeedUpIntent>(
+              onInvoke: (_) {
+                _stepPlaybackSpeed(1);
+                return null;
+              },
+            ),
+            CycleScalingIntent: CallbackAction<CycleScalingIntent>(
+              onInvoke: (_) {
+                _cycleVideoScaling();
+                return null;
+              },
+            ),
+            SubtitleDelayMinusIntent: CallbackAction<SubtitleDelayMinusIntent>(
+              onInvoke: (_) {
+                _nudgeSubtitleDelay(-subtitleDelayFineMs);
+                return null;
+              },
+            ),
+            SubtitleDelayPlusIntent: CallbackAction<SubtitleDelayPlusIntent>(
+              onInvoke: (_) {
+                _nudgeSubtitleDelay(subtitleDelayFineMs);
+                return null;
+              },
+            ),
+            BookmarkIntent: CallbackAction<BookmarkIntent>(
+              onInvoke: (_) {
+                unawaited(_toggleCurrentBookmark());
+                return null;
+              },
+            ),
+            LoopToggleIntent: CallbackAction<LoopToggleIntent>(
+              onInvoke: (_) {
+                _toggleLoop();
+                return null;
+              },
+            ),
+            StatsToggleIntent: CallbackAction<StatsToggleIntent>(
+              onInvoke: (_) {
+                _showStats.value = !_showStats.value;
+                return null;
+              },
+            ),
+            ToggleFullScreenIntent: CallbackAction<ToggleFullScreenIntent>(
+              onInvoke: (_) {
+                unawaited(_toggleFullScreen());
+                return null;
+              },
+            ),
+            ShowShortcutsIntent: CallbackAction<ShowShortcutsIntent>(
+              onInvoke: (_) {
+                unawaited(showKeyboardShortcutsSheet(context));
+                return null;
+              },
+            ),
           },
-          child: Actions(
-            actions: {
-              PlayPauseIntent: CallbackAction<PlayPauseIntent>(
-                onInvoke: (_) {
-                  _togglePlayPause();
-                  return null;
-                },
-              ),
-              SeekForwardIntent: CallbackAction<SeekForwardIntent>(
-                onInvoke: (_) {
-                  _seekBy(10000, osd: '≫ 10s');
-                  return null;
-                },
-              ),
-              SeekBackwardIntent: CallbackAction<SeekBackwardIntent>(
-                onInvoke: (_) {
-                  _seekBy(-10000, osd: '≪ 10s');
-                  return null;
-                },
-              ),
-              PreviousChapterIntent: CallbackAction<PreviousChapterIntent>(
-                onInvoke: (_) {
-                  _jumpChapter(forward: false);
-                  return null;
-                },
-              ),
-              NextChapterIntent: CallbackAction<NextChapterIntent>(
-                onInvoke: (_) {
-                  _jumpChapter(forward: true);
-                  return null;
-                },
-              ),
-              VolumeUpIntent: CallbackAction<VolumeUpIntent>(
-                onInvoke: (_) {
-                  _nudgeVolume(0.05);
-                  return null;
-                },
-              ),
-              VolumeDownIntent: CallbackAction<VolumeDownIntent>(
-                onInvoke: (_) {
-                  _nudgeVolume(-0.05);
-                  return null;
-                },
-              ),
-              SpeedDownIntent: CallbackAction<SpeedDownIntent>(
-                onInvoke: (_) {
-                  _stepPlaybackSpeed(-1);
-                  return null;
-                },
-              ),
-              SpeedUpIntent: CallbackAction<SpeedUpIntent>(
-                onInvoke: (_) {
-                  _stepPlaybackSpeed(1);
-                  return null;
-                },
-              ),
-              CycleScalingIntent: CallbackAction<CycleScalingIntent>(
-                onInvoke: (_) {
-                  _cycleVideoScaling();
-                  return null;
-                },
-              ),
-              SubtitleDelayMinusIntent:
-                  CallbackAction<SubtitleDelayMinusIntent>(
-                onInvoke: (_) {
-                  _nudgeSubtitleDelay(-subtitleDelayFineMs);
-                  return null;
-                },
-              ),
-              SubtitleDelayPlusIntent: CallbackAction<SubtitleDelayPlusIntent>(
-                onInvoke: (_) {
-                  _nudgeSubtitleDelay(subtitleDelayFineMs);
-                  return null;
-                },
-              ),
-              BookmarkIntent: CallbackAction<BookmarkIntent>(
-                onInvoke: (_) {
-                  unawaited(_toggleCurrentBookmark());
-                  return null;
-                },
-              ),
-              LoopToggleIntent: CallbackAction<LoopToggleIntent>(
-                onInvoke: (_) {
-                  _toggleLoop();
-                  return null;
-                },
-              ),
-              StatsToggleIntent: CallbackAction<StatsToggleIntent>(
-                onInvoke: (_) {
-                  _showStats.value = !_showStats.value;
-                  return null;
-                },
-              ),
-              ToggleFullScreenIntent: CallbackAction<ToggleFullScreenIntent>(
-                onInvoke: (_) {
-                  unawaited(_toggleFullScreen());
-                  return null;
-                },
-              ),
-              ShowShortcutsIntent: CallbackAction<ShowShortcutsIntent>(
-                onInvoke: (_) {
-                  unawaited(showKeyboardShortcutsSheet(context));
-                  return null;
-                },
-              ),
+          child: Focus(
+            focusNode: _keyboardFocusNode,
+            autofocus: true,
+            onKeyEvent: (_, event) {
+              if (event is KeyDownEvent && !_stillWatching.isPrompting) {
+                _stillWatching.recordUserActivity();
+              }
+              final left = event.logicalKey == LogicalKeyboardKey.arrowLeft;
+              final right = event.logicalKey == LogicalKeyboardKey.arrowRight;
+              if (left || right) {
+                if (event is KeyUpEvent) {
+                  _seekRepeatCount = 0;
+                  _seekRepeatKey = null;
+                  return KeyEventResult.ignored;
+                }
+                if (event is KeyDownEvent || event is KeyRepeatEvent) {
+                  if (event is KeyDownEvent ||
+                      _seekRepeatKey != event.logicalKey) {
+                    _seekRepeatCount = 0;
+                    _seekRepeatKey = event.logicalKey;
+                  } else {
+                    _seekRepeatCount++;
+                  }
+                  final step = seekStepMs(_seekRepeatCount);
+                  final label = step >= 50000 ? '50s' : '10s';
+                  _seekBy(
+                    left ? -step : step,
+                    osd: left ? '≪ $label' : '≫ $label',
+                  );
+                  return KeyEventResult.handled;
+                }
+              }
+              return KeyEventResult.ignored;
             },
-            child: Focus(
-              focusNode: _keyboardFocusNode,
-              autofocus: true,
-              onKeyEvent: (_, event) {
-                if (event is KeyDownEvent && !_stillWatching.isPrompting) {
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (_) {
+                if (_stillWatching.isPrompting) {
+                  unawaited(_stillWatching.continueWatching());
+                } else {
                   _stillWatching.recordUserActivity();
                 }
-                final left = event.logicalKey == LogicalKeyboardKey.arrowLeft;
-                final right = event.logicalKey == LogicalKeyboardKey.arrowRight;
-                if (left || right) {
-                  if (event is KeyUpEvent) {
-                    _seekRepeatCount = 0;
-                    _seekRepeatKey = null;
-                    return KeyEventResult.ignored;
-                  }
-                  if (event is KeyDownEvent || event is KeyRepeatEvent) {
-                    if (event is KeyDownEvent ||
-                        _seekRepeatKey != event.logicalKey) {
-                      _seekRepeatCount = 0;
-                      _seekRepeatKey = event.logicalKey;
-                    } else {
-                      _seekRepeatCount++;
-                    }
-                    final step = seekStepMs(_seekRepeatCount);
-                    final label = step >= 50000 ? '50s' : '10s';
-                    _seekBy(
-                      left ? -step : step,
-                      osd: left ? '≪ $label' : '≫ $label',
-                    );
-                    return KeyEventResult.handled;
-                  }
+                if (!_keyboardFocusNode.hasFocus) {
+                  _keyboardFocusNode.requestFocus();
                 }
-                return KeyEventResult.ignored;
               },
-              child: Listener(
-                behavior: HitTestBehavior.translucent,
-                onPointerDown: (_) {
-                  if (_stillWatching.isPrompting) {
-                    unawaited(_stillWatching.continueWatching());
-                  } else {
-                    _stillWatching.recordUserActivity();
-                  }
-                  if (!_keyboardFocusNode.hasFocus) {
-                    _keyboardFocusNode.requestFocus();
-                  }
-                },
-                onPointerHover: (_) => _stillWatching.recordUserActivity(),
-                child: Scaffold(
-                  backgroundColor: PbColors.background,
-                  // Deliberately NOT listening to _player here: it notifies on every
-                  // ~200ms position tick, and rebuilding the whole shell at 5Hz steals frame time from the video. The
-                  // controls bar listens to the player itself; structural
-                  // changes arrive via the coarse setState in _handlePlayerChange.
-                  body: AnimatedBuilder(
-                    animation: Listenable.merge([_server, _showStats]),
-                    builder: (context, _) {
-                      final hasMedia = _player.queue.isNotEmpty;
-                      final hasQueue = _player.queue.length > 1;
-                      final screenMirroring = _server.screenMirror.isActive;
-                      const titleBarHeight = 28.0;
-                      // Hide every piece of chrome (title bar, sidebar, status bar)
-                      // when the user is watching video in full-screen — the video
-                      // should fill the entire monitor, not be framed by panels.
-                      final hideChrome = _isFullScreen &&
-                          ((_showingVideo && hasMedia) || screenMirroring);
+              onPointerHover: (_) => _stillWatching.recordUserActivity(),
+              child: Scaffold(
+                backgroundColor: PbColors.background,
+                // Deliberately NOT listening to _player here: it notifies on every
+                // ~200ms position tick, and rebuilding the whole shell at 5Hz steals frame time from the video. The
+                // controls bar listens to the player itself; structural
+                // changes arrive via the coarse setState in _handlePlayerChange.
+                body: AnimatedBuilder(
+                  animation: Listenable.merge([_server, _showStats]),
+                  builder: (context, _) {
+                    final hasMedia = _player.queue.isNotEmpty;
+                    final hasQueue = _player.queue.length > 1;
+                    final screenMirroring = _server.screenMirror.isActive;
+                    const titleBarHeight = 28.0;
+                    // Hide every piece of chrome (title bar, sidebar, status bar)
+                    // when the user is watching video in full-screen — the video
+                    // should fill the entire monitor, not be framed by panels.
+                    final hideChrome =
+                        _isFullScreen &&
+                        ((_showingVideo && hasMedia) || screenMirroring);
 
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (!hideChrome)
-                                SizedBox(
-                                  height: titleBarHeight,
-                                  child: DragToMoveArea(
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        const SizedBox(
-                                          width: PbMetrics.sidebarWidth,
-                                          child: ColoredBox(
-                                              color: PbColors.sidebar),
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (!hideChrome)
+                              SizedBox(
+                                height: titleBarHeight,
+                                child: DragToMoveArea(
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      const SizedBox(
+                                        width: PbMetrics.sidebarWidth,
+                                        child: ColoredBox(
+                                          color: PbColors.sidebar,
                                         ),
-                                        Expanded(
-                                          child: !Platform.isWindows
-                                              ? const SizedBox.expand()
-                                              : const WindowCaption(
-                                                  brightness: Brightness.dark,
-                                                  backgroundColor:
-                                                      Colors.transparent,
-                                                ),
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                      Expanded(
+                                        child: !Platform.isWindows
+                                            ? const SizedBox.expand()
+                                            : const WindowCaption(
+                                                brightness: Brightness.dark,
+                                                backgroundColor:
+                                                    Colors.transparent,
+                                              ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              // While a video shows, the player's title row
-                              // carries this instead, hiding with the controls.
-                              if (!(_showingVideo && hasMedia))
-                                LinkedPlaybackBanner(
-                                    coordinator: _extBridge.linkedPlayback),
-                              Expanded(
-                                child: Row(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    if (!hideChrome)
-                                      NavSidebar(
-                                        selected: _showingVideo ||
-                                                screenMirroring ||
-                                                _dest == _Dest.nowCasting
-                                            ? null
-                                            : _sidebarSelection,
-                                        status: _receiverStatus,
-                                        screenMirroring: screenMirroring,
-                                        onSelect: (d) => setState(() {
-                                          _dest = switch (d) {
-                                            NavDest.home => _Dest.home,
-                                            NavDest.bookmarks =>
-                                              _Dest.bookmarks,
-                                            NavDest.devices => _Dest.devices,
-                                            NavDest.together => _Dest.together,
-                                            NavDest.settings => _Dest.settings,
-                                          };
-                                          _showingVideo = false;
-                                        }),
-                                      ),
-                                    Expanded(
-                                      child: DropTarget(
-                                        key: _dropAreaKey,
-                                        onDragEntered: (d) {
-                                          _dropPointer.value = d.localPosition;
-                                          setState(() => _mainDragging = true);
-                                        },
-                                        onDragUpdated: (d) => _dropPointer
-                                            .value = d.localPosition,
-                                        onDragExited: (_) {
-                                          _dropPointer.value = null;
-                                          setState(() => _mainDragging = false);
-                                        },
-                                        onDragDone: _onMainDrop,
-                                        child: MouseRegion(
-                                          cursor: _chromeMode ==
-                                                  PlayerChromeMode.hidden
-                                              ? SystemMouseCursors.none
-                                              : MouseCursor.defer,
-                                          onHover: _showingVideo && hasMedia
-                                              ? _onPlayerHover
-                                              : null,
-                                          child: Stack(
-                                            fit: StackFit.expand,
-                                            children: [
-                                              // Video is always in the tree (Offstage) so
-                                              // mpv is never torn down on screen switch.
-                                              Positioned.fill(
-                                                child: Offstage(
-                                                  offstage: !_showingVideo ||
-                                                      !hasMedia ||
-                                                      screenMirroring,
-                                                  child: Container(
-                                                    color: Colors.black,
-                                                    child:
-                                                        MediaPresentationSurface(
-                                                      controller: _player,
-                                                      subtitleBottomInset:
-                                                          switch (_chromeMode) {
-                                                        PlayerChromeMode.full =>
-                                                          subtitleBottomFull,
-                                                        PlayerChromeMode.mini =>
-                                                          subtitleBottomMini,
-                                                        PlayerChromeMode
+                              ),
+                            // While a video shows, the player's title row
+                            // carries this instead, hiding with the controls.
+                            if (!(_showingVideo && hasMedia))
+                              LinkedPlaybackBanner(
+                                coordinator: _extBridge.linkedPlayback,
+                              ),
+                            Expanded(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (!hideChrome)
+                                    NavSidebar(
+                                      selected:
+                                          _showingVideo ||
+                                              screenMirroring ||
+                                              _dest == _Dest.nowCasting
+                                          ? null
+                                          : _sidebarSelection,
+                                      status: _receiverStatus,
+                                      screenMirroring: screenMirroring,
+                                      onSelect: (d) => setState(() {
+                                        _dest = switch (d) {
+                                          NavDest.home => _Dest.home,
+                                          NavDest.bookmarks => _Dest.bookmarks,
+                                          NavDest.devices => _Dest.devices,
+                                          NavDest.together => _Dest.together,
+                                          NavDest.settings => _Dest.settings,
+                                        };
+                                        _showingVideo = false;
+                                      }),
+                                    ),
+                                  Expanded(
+                                    child: DropTarget(
+                                      key: _dropAreaKey,
+                                      onDragEntered: (d) {
+                                        _dropPointer.value = d.localPosition;
+                                        setState(() => _mainDragging = true);
+                                      },
+                                      onDragUpdated: (d) =>
+                                          _dropPointer.value = d.localPosition,
+                                      onDragExited: (_) {
+                                        _dropPointer.value = null;
+                                        setState(() => _mainDragging = false);
+                                      },
+                                      onDragDone: _onMainDrop,
+                                      child: MouseRegion(
+                                        cursor:
+                                            _chromeMode ==
+                                                PlayerChromeMode.hidden
+                                            ? SystemMouseCursors.none
+                                            : MouseCursor.defer,
+                                        onHover: _showingVideo && hasMedia
+                                            ? _onPlayerHover
+                                            : null,
+                                        child: Stack(
+                                          fit: StackFit.expand,
+                                          children: [
+                                            // Video is always in the tree (Offstage) so
+                                            // mpv is never torn down on screen switch.
+                                            Positioned.fill(
+                                              child: Offstage(
+                                                offstage:
+                                                    !_showingVideo ||
+                                                    !hasMedia ||
+                                                    screenMirroring,
+                                                child: Container(
+                                                  color: Colors.black,
+                                                  child: MediaPresentationSurface(
+                                                    controller: _player,
+                                                    subtitleBottomInset:
+                                                        switch (_chromeMode) {
+                                                          PlayerChromeMode
+                                                              .full =>
+                                                            subtitleBottomFull,
+                                                          PlayerChromeMode
+                                                              .mini =>
+                                                            subtitleBottomMini,
+                                                          PlayerChromeMode
                                                               .hidden =>
-                                                          subtitleBottomHidden,
+                                                            subtitleBottomHidden,
+                                                        },
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            // Tap / double-tap video (not controls).
+                                            // Below overlays so buttons/menus keep hits.
+                                            if (_showingVideo && hasMedia)
+                                              Positioned.fill(
+                                                child: Listener(
+                                                  behavior: HitTestBehavior
+                                                      .translucent,
+                                                  onPointerDown: (event) {
+                                                    if (event.buttons !=
+                                                        kPrimaryButton) {
+                                                      return;
+                                                    }
+                                                    _onVideoSurfaceClick();
+                                                  },
+                                                  onPointerUp: (_) {
+                                                    if (!_fullScreenOnRelease) {
+                                                      return;
+                                                    }
+                                                    _fullScreenOnRelease =
+                                                        false;
+                                                    final entering =
+                                                        !_isFullScreen;
+                                                    unawaited(
+                                                      _toggleFullScreen(),
+                                                    );
+                                                    _showOsd(
+                                                      entering
+                                                          ? 'Fullscreen'
+                                                          : 'Windowed',
+                                                    );
+                                                  },
+                                                  onPointerCancel: (_) =>
+                                                      _fullScreenOnRelease =
+                                                          false,
+                                                ),
+                                              ),
+                                            if (!_showingVideo &&
+                                                !screenMirroring)
+                                              Positioned.fill(
+                                                child: _buildScreen(),
+                                              ),
+                                            if (screenMirroring)
+                                              Positioned.fill(
+                                                child: ScreenMirrorSurface(
+                                                  receiver:
+                                                      _server.screenMirror,
+                                                  onToggleFullScreen: () =>
+                                                      unawaited(
+                                                        _toggleFullScreen(),
+                                                      ),
+                                                ),
+                                              ),
+                                            if (_showingVideo &&
+                                                hasMedia &&
+                                                _showStats.value &&
+                                                _player.currentMediaKind ==
+                                                    MediaKind.video &&
+                                                _player.engine is MpvEngine)
+                                              Positioned(
+                                                top: 88,
+                                                left: 16,
+                                                child: StatsOverlay(
+                                                  engine:
+                                                      _player.engine
+                                                          as MpvEngine,
+                                                  player: _player,
+                                                ),
+                                              ),
+                                            // Title, controls, skip button and the
+                                            // Subtitles / Queue / More side panels.
+                                            if (_showingVideo && hasMedia)
+                                              Positioned.fill(
+                                                child: PlayerChrome(
+                                                  player: _player,
+                                                  onBack: () => setState(
+                                                    () => _showingVideo = false,
+                                                  ),
+                                                  onBookmark:
+                                                      _bookmarkableItem == null
+                                                      ? null
+                                                      : _toggleCurrentBookmark,
+                                                  bookmarked:
+                                                      _bookmarkableItem == null
+                                                      ? false
+                                                      : widget.history.isBookmarked(
+                                                          _bookmarkableItem!
+                                                                  .originalUrl ??
+                                                              _bookmarkableItem!
+                                                                  .url,
+                                                        ),
+                                                  mode: _chromeMode,
+                                                  titleTrailing:
+                                                      LinkedPlaybackChip(
+                                                        coordinator: _extBridge
+                                                            .linkedPlayback,
+                                                      ),
+                                                  showQueueControls: hasQueue,
+                                                  onPanelOpened: () {
+                                                    setState(
+                                                      () => _menusOpen++,
+                                                    );
+                                                    _applyChrome();
+                                                  },
+                                                  onPanelClosed: () {
+                                                    setState(
+                                                      () => _menusOpen =
+                                                          (_menusOpen - 1)
+                                                              .clamp(0, 99),
+                                                    );
+                                                    _applyChrome();
+                                                  },
+                                                  onScrubbing: (value) {
+                                                    _scrubbing = value;
+                                                    _applyChrome();
+                                                  },
+                                                  isFullScreen: _isFullScreen,
+                                                  onToggleFullScreen:
+                                                      _toggleFullScreen,
+                                                  onToggleProxy: () async {
+                                                    final wasProxied = _player
+                                                        .isCurrentItemProxied;
+                                                    final switched =
+                                                        await _player
+                                                            .toggleProxy();
+                                                    if (switched && mounted) {
+                                                      _showOsd(
+                                                        wasProxied
+                                                            ? 'Direct playback'
+                                                            : 'Proxied playback',
+                                                      );
+                                                    }
+                                                  },
+                                                  showStats: _showStats,
+                                                  segments: _skipSegments,
+                                                  lastSkipped: _lastSkipped,
+                                                  autoPrefs: _skipAutoPrefs,
+                                                  onSkip: _performSkip,
+                                                  prePlayActive:
+                                                      _prePlayItem != null,
+                                                ),
+                                              ),
+                                            // Pre-play screen for casts with
+                                            // metadata; sits above everything.
+                                            if (_showingVideo &&
+                                                _prePlayItem != null)
+                                              Positioned.fill(
+                                                child: IgnorePointer(
+                                                  ignoring: _prePlayLeaving,
+                                                  child: AnimatedOpacity(
+                                                    opacity: _prePlayLeaving
+                                                        ? 0
+                                                        : 1,
+                                                    duration: _prePlayFade,
+                                                    curve: Curves.easeOut,
+                                                    child: PrePlayOverlay(
+                                                      key: ValueKey(
+                                                        _prePlayItem!.url,
+                                                      ),
+                                                      item: _prePlayItem!,
+                                                      ready: _started,
+                                                      onStart: _dismissPrePlay,
+                                                      onStartOver: () {
+                                                        unawaited(
+                                                          _player.seek(
+                                                            Duration.zero,
+                                                          ),
+                                                        );
+                                                        _dismissPrePlay();
                                                       },
                                                     ),
                                                   ),
                                                 ),
                                               ),
-                                              // Tap / double-tap video (not controls).
-                                              // Below overlays so buttons/menus keep hits.
-                                              if (_showingVideo && hasMedia)
-                                                Positioned.fill(
-                                                  child: Listener(
-                                                    behavior: HitTestBehavior
-                                                        .translucent,
-                                                    onPointerDown: (event) {
-                                                      if (event.buttons !=
-                                                          kPrimaryButton) {
-                                                        return;
-                                                      }
-                                                      _onVideoSurfaceClick();
-                                                    },
-                                                    onPointerUp: (_) {
-                                                      if (!_fullScreenOnRelease) {
-                                                        return;
-                                                      }
-                                                      _fullScreenOnRelease =
-                                                          false;
-                                                      final entering =
-                                                          !_isFullScreen;
-                                                      unawaited(
-                                                          _toggleFullScreen());
-                                                      _showOsd(entering
-                                                          ? 'Fullscreen'
-                                                          : 'Windowed');
-                                                    },
-                                                    onPointerCancel: (_) =>
-                                                        _fullScreenOnRelease =
-                                                            false,
-                                                  ),
-                                                ),
-                                              if (!_showingVideo &&
-                                                  !screenMirroring)
-                                                Positioned.fill(
-                                                    child: _buildScreen()),
-                                              if (screenMirroring)
-                                                Positioned.fill(
-                                                  child: ScreenMirrorSurface(
-                                                    receiver:
-                                                        _server.screenMirror,
-                                                    onToggleFullScreen: () =>
-                                                        unawaited(
-                                                            _toggleFullScreen()),
-                                                  ),
-                                                ),
-                                              if (_showingVideo &&
-                                                  hasMedia &&
-                                                  _showStats.value &&
-                                                  _player.currentMediaKind ==
-                                                      MediaKind.video &&
-                                                  _player.engine is MpvEngine)
-                                                Positioned(
-                                                  top: 88,
-                                                  left: 16,
-                                                  child: StatsOverlay(
-                                                    engine: _player.engine
-                                                        as MpvEngine,
-                                                    player: _player,
-                                                  ),
-                                                ),
-                                              // Title, controls, skip button and the
-                                              // Subtitles / Queue / More side panels.
-                                              if (_showingVideo && hasMedia)
-                                                Positioned.fill(
-                                                  child: PlayerChrome(
-                                                    player: _player,
-                                                    onBack: () => setState(() =>
-                                                        _showingVideo = false),
-                                                    onBookmark: _bookmarkableItem ==
-                                                            null
-                                                        ? null
-                                                        : _toggleCurrentBookmark,
-                                                    bookmarked: _bookmarkableItem ==
-                                                            null
-                                                        ? false
-                                                        : widget.history.isBookmarked(
-                                                            _bookmarkableItem!
-                                                                    .originalUrl ??
-                                                                _bookmarkableItem!
-                                                                    .url),
-                                                    mode: _chromeMode,
-                                                    titleTrailing:
-                                                        LinkedPlaybackChip(
-                                                            coordinator: _extBridge
-                                                                .linkedPlayback),
-                                                    showQueueControls: hasQueue,
-                                                    onPanelOpened: () {
-                                                      setState(
-                                                          () => _menusOpen++);
-                                                      _applyChrome();
-                                                    },
-                                                    onPanelClosed: () {
-                                                      setState(
-                                                        () => _menusOpen =
-                                                            (_menusOpen - 1)
-                                                                .clamp(0, 99),
-                                                      );
-                                                      _applyChrome();
-                                                    },
-                                                    onScrubbing: (value) {
-                                                      _scrubbing = value;
-                                                      _applyChrome();
-                                                    },
-                                                    isFullScreen: _isFullScreen,
-                                                    onToggleFullScreen:
-                                                        _toggleFullScreen,
-                                                    onToggleProxy: () async {
-                                                      final wasProxied = _player
-                                                          .isCurrentItemProxied;
-                                                      final switched =
-                                                          await _player
-                                                              .toggleProxy();
-                                                      if (switched && mounted) {
-                                                        _showOsd(wasProxied
-                                                            ? 'Direct playback'
-                                                            : 'Proxied playback');
-                                                      }
-                                                    },
-                                                    showStats: _showStats,
-                                                    segments: _skipSegments,
-                                                    lastSkipped: _lastSkipped,
-                                                    autoPrefs: _skipAutoPrefs,
-                                                    onSkip: _performSkip,
-                                                    prePlayActive:
-                                                        _prePlayItem != null,
-                                                  ),
-                                                ),
-                                              // Pre-play screen for casts with
-                                              // metadata; sits above everything.
-                                              if (_showingVideo &&
-                                                  _prePlayItem != null)
-                                                Positioned.fill(
-                                                  child: IgnorePointer(
-                                                    ignoring: _prePlayLeaving,
-                                                    child: AnimatedOpacity(
-                                                      opacity: _prePlayLeaving
-                                                          ? 0
-                                                          : 1,
-                                                      duration: _prePlayFade,
-                                                      curve: Curves.easeOut,
-                                                      child: PrePlayOverlay(
-                                                        key: ValueKey(
-                                                            _prePlayItem!.url),
-                                                        item: _prePlayItem!,
-                                                        ready: _started,
-                                                        onStart:
-                                                            _dismissPrePlay,
-                                                        onStartOver: () {
-                                                          unawaited(_player
-                                                              .seek(Duration
-                                                                  .zero));
-                                                          _dismissPrePlay();
-                                                        },
+                                            if (_mainDragging)
+                                              Positioned.fill(
+                                                child: ListenableBuilder(
+                                                  listenable: Listenable.merge([
+                                                    _sender,
+                                                    _dropPointer,
+                                                  ]),
+                                                  builder: (context, _) =>
+                                                      MainDropOverlay(
+                                                        computerName: widget
+                                                            .store
+                                                            .deviceName,
+                                                        tvName:
+                                                            playsOnTv(_sender)
+                                                            ? _sender
+                                                                  .selectionName
+                                                            : null,
+                                                        pointer:
+                                                            _dropPointer.value,
                                                       ),
-                                                    ),
+                                                ),
+                                              ),
+                                            if (_stillWatching.isPrompting)
+                                              Positioned.fill(
+                                                child: StillWatchingPrompt(
+                                                  remainingSeconds:
+                                                      _stillWatching
+                                                          .remainingSeconds,
+                                                  title: _player.currentTitle,
+                                                  onContinue: () => unawaited(
+                                                    _stillWatching
+                                                        .continueWatching(),
+                                                  ),
+                                                  onStopNow: () => unawaited(
+                                                    _stillWatching
+                                                        .stopWatching(),
                                                   ),
                                                 ),
-                                              if (_mainDragging)
-                                                Positioned.fill(
-                                                  child: ListenableBuilder(
-                                                    listenable:
-                                                        Listenable.merge([
-                                                      _sender,
-                                                      _dropPointer
-                                                    ]),
-                                                    builder: (context, _) =>
-                                                        MainDropOverlay(
-                                                      computerName: widget
-                                                          .store.deviceName,
-                                                      tvName: playsOnTv(_sender)
-                                                          ? _sender
-                                                              .selectionName
-                                                          : null,
-                                                      pointer:
-                                                          _dropPointer.value,
-                                                    ),
-                                                  ),
-                                                ),
-                                              if (_stillWatching.isPrompting)
-                                                Positioned.fill(
-                                                  child: StillWatchingPrompt(
-                                                    remainingSeconds:
-                                                        _stillWatching
-                                                            .remainingSeconds,
-                                                    title: _player.currentTitle,
-                                                    onContinue: () => unawaited(
-                                                        _stillWatching
-                                                            .continueWatching()),
-                                                    onStopNow: () => unawaited(
-                                                        _stillWatching
-                                                            .stopWatching()),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
+                                              ),
+                                          ],
                                         ),
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
-                              // Playback bar: something is playing but its full
-                              // view (player or remote view) is not on screen.
-                              if (!hideChrome &&
-                                  !screenMirroring &&
-                                  hasMedia &&
-                                  !_showingVideo)
-                                LocalPlaybackBar(
-                                  player: _player,
-                                  onOpen: () =>
-                                      setState(() => _showingVideo = true),
-                                )
-                              else if (!hideChrome &&
-                                  !screenMirroring &&
-                                  !hasMedia &&
-                                  _sender.isCasting &&
-                                  _dest != _Dest.nowCasting)
-                                RemotePlaybackBar(
-                                  sender: _sender,
-                                  onOpen: () =>
-                                      setState(() => _dest = _Dest.nowCasting),
-                                ),
-                            ],
-                          ),
-                          // Self-update dialogs/banners; renders nothing while idle.
-                          UpdateGate(checker: _updateChecker, sender: _sender),
-                          // Phone pairing request, over whatever is on screen.
-                          Positioned.fill(
-                            child: PairRequestOverlay(
-                              phase: _server.phase,
-                              pendingRequest: _server.pendingPairingRequest,
-                              onDeny: _server.denyPairing,
                             ),
+                            // Playback bar: something is playing but its full
+                            // view (player or remote view) is not on screen.
+                            if (!hideChrome &&
+                                !screenMirroring &&
+                                hasMedia &&
+                                !_showingVideo)
+                              LocalPlaybackBar(
+                                player: _player,
+                                onOpen: () =>
+                                    setState(() => _showingVideo = true),
+                              )
+                            else if (!hideChrome &&
+                                !screenMirroring &&
+                                !hasMedia &&
+                                _sender.isCasting &&
+                                _dest != _Dest.nowCasting)
+                              RemotePlaybackBar(
+                                sender: _sender,
+                                onOpen: () =>
+                                    setState(() => _dest = _Dest.nowCasting),
+                              ),
+                          ],
+                        ),
+                        // Self-update dialogs/banners; renders nothing while idle.
+                        UpdateGate(checker: _updateChecker, sender: _sender),
+                        // Phone pairing request, over whatever is on screen.
+                        Positioned.fill(
+                          child: PairRequestOverlay(
+                            phase: _server.phase,
+                            pendingRequest: _server.pendingPairingRequest,
+                            onDeny: _server.denyPairing,
                           ),
-                          if (_osdMessage != null)
-                            Positioned.fill(
-                                child: PlaybackOsd(message: _osdMessage!)),
-                        ],
-                      );
-                    },
-                  ),
+                        ),
+                        if (_osdMessage != null)
+                          Positioned.fill(
+                            child: PlaybackOsd(message: _osdMessage!),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
           ),
-        ));
+        ),
+      ),
+    );
   }
 
   /// Sidebar highlight for the current destination. The remote view has no
   /// sidebar entry (it opens from the playback bar), so it highlights nothing.
   NavDest get _sidebarSelection => switch (_dest) {
-        _Dest.home => NavDest.home,
-        _Dest.bookmarks => NavDest.bookmarks,
-        _Dest.devices || _Dest.nowCasting => NavDest.devices,
-        _Dest.together => NavDest.together,
-        _Dest.settings => NavDest.settings,
-      };
+    _Dest.home => NavDest.home,
+    _Dest.bookmarks => NavDest.bookmarks,
+    _Dest.devices || _Dest.nowCasting => NavDest.devices,
+    _Dest.together => NavDest.together,
+    _Dest.settings => NavDest.settings,
+  };
 
   ReceiverStatusInfo get _receiverStatus => describeReceiverStatus(
-        deviceName: widget.store.deviceName,
-        hostInfo: _hostInfo,
-        phase: _server.phase,
-        serverError: _serverError,
-        discoveryError: _discoveryError,
-        tlsError: _server.tlsError,
-      );
+    deviceName: widget.store.deviceName,
+    hostInfo: _hostInfo,
+    phase: _server.phase,
+    serverError: _serverError,
+    discoveryError: _discoveryError,
+    tlsError: _server.tlsError,
+  );
 
   Widget _buildScreen() {
     return switch (_dest) {
       _Dest.home => HomeScreen(
-          store: widget.store,
-          history: widget.history,
-          sender: _sender,
-          deviceName: widget.store.deviceName,
-          status: _receiverStatus,
-          enableHistory:
-              widget.history.recentsEnabled && widget.store.enableHistory,
-          onChooseFiles: () => unawaited(_chooseFiles()),
-          onPasteLink: () => unawaited(_pasteLink()),
-          onFindDevices: _openDevices,
-          onSeeBookmarks: () => setState(() => _dest = _Dest.bookmarks),
-          onPlayHistoryItem: (item) => unawaited(_playHistoryItem(item)),
-          onMessage: _showOsd,
-        ),
+        store: widget.store,
+        history: widget.history,
+        sender: _sender,
+        deviceName: widget.store.deviceName,
+        status: _receiverStatus,
+        enableHistory:
+            widget.history.recentsEnabled && widget.store.enableHistory,
+        onChooseFiles: () => unawaited(_chooseFiles()),
+        onPasteLink: () => unawaited(_pasteLink()),
+        onFindDevices: _openDevices,
+        onSeeBookmarks: () => setState(() => _dest = _Dest.bookmarks),
+        onPlayHistoryItem: (item) => unawaited(_playHistoryItem(item)),
+        onMessage: _showOsd,
+      ),
       _Dest.bookmarks => BookmarksScreen(
-          store: widget.history,
-          player: _player,
-          enableHistory:
-              widget.history.recentsEnabled && widget.store.enableHistory,
-          onNavigateToNowPlaying: () => setState(() => _showingVideo = true),
-          onPlayOnTarget: playsOnTv(_sender)
-              ? (item) => unawaited(_playHistoryItem(item))
-              : null,
-          playOnTargetLabel: 'Play on ${_sender.selectionName}',
-        ),
+        store: widget.history,
+        player: _player,
+        enableHistory:
+            widget.history.recentsEnabled && widget.store.enableHistory,
+        onNavigateToNowPlaying: () => setState(() => _showingVideo = true),
+        onPlayOnTarget: playsOnTv(_sender)
+            ? (item) => unawaited(_playHistoryItem(item))
+            : null,
+        playOnTargetLabel: 'Play on ${_sender.selectionName}',
+      ),
       _Dest.devices => DevicesScreen(
-          sender: _sender,
-          store: widget.store,
-          onPairedDevicesChanged: _server.refreshAuthorizedTokens,
-          onOpenNowCasting: () => setState(() => _dest = _Dest.nowCasting),
-        ),
+        sender: _sender,
+        store: widget.store,
+        onPairedDevicesChanged: _server.refreshAuthorizedTokens,
+        onOpenNowCasting: () => setState(() => _dest = _Dest.nowCasting),
+      ),
       _Dest.nowCasting => NowCastingScreen(
-          controller: _sender,
-          onBack: () => setState(() => _dest = _Dest.home),
-        ),
+        controller: _sender,
+        onBack: () => setState(() => _dest = _Dest.home),
+      ),
       _Dest.together => TogetherScreen(
-          together: _together,
-          onOpenVideo: _player.queue.isEmpty
-              ? null
-              : () => setState(() => _showingVideo = true),
-        ),
+        together: _together,
+        onOpenVideo: _player.queue.isEmpty
+            ? null
+            : () => setState(() => _showingVideo = true),
+      ),
       _Dest.settings => SettingsScreen(
-          server: _server,
-          store: widget.store,
-          player: _player,
-          showStats: _showStats,
-          updateChecker: _updateChecker,
-          onNavigateToCast: () => setState(() => _dest = _Dest.home),
-          onSettingsChanged: () {
-            _applyStillWatchingSettings();
-            setState(() {});
-          },
-          onQuit: () => unawaited(_tray.quit()),
-        ),
+        server: _server,
+        store: widget.store,
+        player: _player,
+        showStats: _showStats,
+        updateChecker: _updateChecker,
+        onNavigateToCast: () => setState(() => _dest = _Dest.home),
+        onSettingsChanged: () {
+          _applyStillWatchingSettings();
+          setState(() {});
+        },
+        onQuit: () => unawaited(_tray.quit()),
+      ),
     };
   }
 }
