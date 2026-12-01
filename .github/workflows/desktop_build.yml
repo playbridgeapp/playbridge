@@ -130,6 +130,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        AWS_DEFAULT_REGION: auto
       shell: bash
       run: |
         aws s3 cp "playbridge-desktop-windows-${{ steps.version.outputs.version }}.zip" \
@@ -228,6 +229,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        AWS_DEFAULT_REGION: auto
       run: |
         aws s3 cp "playbridge-desktop-linux-${{ steps.version.outputs.version }}.tar.gz" \
           s3://${{ secrets.R2_BUCKET }}/desktop-release/
@@ -382,6 +384,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        AWS_DEFAULT_REGION: auto
       run: |
         aws s3 cp "playbridge-desktop-macos-${{ steps.version.outputs.version }}.zip" \
           s3://${{ secrets.R2_BUCKET }}/desktop-release/
@@ -416,6 +419,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        AWS_DEFAULT_REGION: auto
       run: |
         mkdir -p output
         for artifact in \
@@ -461,5 +465,6 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        AWS_DEFAULT_REGION: auto
       run: |
         aws s3 rm s3://${{ secrets.R2_BUCKET }}/desktop-release/ --recursive

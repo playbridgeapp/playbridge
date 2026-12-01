@@ -136,6 +136,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        AWS_DEFAULT_REGION: auto
       run: |
         aws s3 cp app/build/outputs/apk/foss/release/ \
           s3://${{ secrets.R2_BUCKET }}/phone-release-apk/ \
@@ -237,6 +238,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        AWS_DEFAULT_REGION: auto
       run: |
         aws s3 cp app/build/outputs/apk/foss/release/ \
           s3://${{ secrets.R2_BUCKET }}/tv-player-release-apk/ \
@@ -340,6 +342,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+        AWS_DEFAULT_REGION: auto
       run: |
         aws s3 cp app/build/outputs/apk/release/ \
           s3://${{ secrets.R2_BUCKET }}/tv-geckoview-plugin-release-apk/ \
@@ -371,6 +374,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          AWS_DEFAULT_REGION: auto
         run: |
           mkdir -p output
           aws s3 sync s3://${{ secrets.R2_BUCKET }}/phone-release-apk/ output/phone-release-apk/
@@ -461,6 +465,7 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_ENDPOINT_URL: ${{ secrets.R2_ENDPOINT_URL }}
+          AWS_DEFAULT_REGION: auto
         run: |
           aws s3 rm s3://${{ secrets.R2_BUCKET }}/phone-release-apk/ --recursive
           aws s3 rm s3://${{ secrets.R2_BUCKET }}/phone-release-aab/ --recursive
