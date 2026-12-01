@@ -201,7 +201,8 @@ struct NativePlayerView: UIViewControllerRepresentable {
         context.coordinator.bindEngineChrome(
             engineChrome, controller: controller, isPreBuffering: isPreBuffering)
         context.coordinator.startSkipSegments(skipMetadata)
-        if !isWatchTogetherParty {
+        // The pre-play screen holds the video paused; it starts when the screen ends.
+        if !isWatchTogetherParty && !isPreBuffering {
             player.play()
         }
         if !isPreBuffering {
@@ -423,6 +424,7 @@ struct NativePlayerView: UIViewControllerRepresentable {
             playbackState.prebuffering = isPreBuffering
             playbackState.skipControlsEnabled = !isPreBuffering
             if wasPreBuffering && !isPreBuffering {
+                if !playbackState.isWatchTogetherParty && !playbackState.userPaused { player?.play() }
                 overlay.showControls(full: true, autoHide: true)
             } else if isPreBuffering {
                 overlay.hideControls()

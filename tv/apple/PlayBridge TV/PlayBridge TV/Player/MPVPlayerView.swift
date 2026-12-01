@@ -1033,7 +1033,9 @@ class MPVViewController: UIViewController, UIGestureRecognizerDelegate {
             mpv_set_property_string(handle, "volume", volume)
             let result = self.mpvCommand(handle, loadArguments)
             if result >= 0 {
-                mpv_set_property_string(handle, "pause", self.playbackState.isWatchTogetherParty ? "yes" : "no")
+                // The pre-play screen holds the video paused; applyPreBufferingState resumes it.
+                let hold = self.playbackState.isWatchTogetherParty || self.isPreBuffering
+                mpv_set_property_string(handle, "pause", hold ? "yes" : "no")
             }
             if result < 0 {
                 DispatchQueue.main.async { [weak self] in
@@ -1767,6 +1769,9 @@ class MPVViewController: UIViewController, UIGestureRecognizerDelegate {
             discardTouchScrub()
             overlay.hideControls()
         } else {
+            if !playbackState.isWatchTogetherParty && !playbackState.userPaused && playbackState.failureSentence == nil {
+                setPropertyAsync("pause", value: "no")
+            }
             activateAudioSession()
             showControls(full: true, autoHide: true)
             NotificationCenter.default.post(
