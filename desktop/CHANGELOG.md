@@ -4,7 +4,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [0.17.0+35] — 2026-12-01
 
-> **Works best together**: Watch Together needs PlayBridge 0.17.0 on the other devices in the party. When the desktop casts to a TV, cast refusal messages need PlayBridge TV Player 0.17.0 or any Apple TV version.
+> **Works best together**: Watch Together needs PlayBridge 0.17.0 on every device in the party. The phone and TV apps follow in their own 0.17.0 releases, so it works fully once they're updated. When the desktop casts to a TV, cast refusal messages need PlayBridge TV Player 0.17.0 or any Apple TV version.
 
 ### Added
 - **Redesigned app**: Home, Bookmarks, Devices, Watch Together and Settings replace the Receive/Send sidebar. Home plays files or links on this computer or the chosen TV through one "Plays on" picker; one playback bar covers local and TV playback; Devices groups TVs as Saved, Nearby and "Not available now" next to paired phones, the browser receiver and extension setup; Settings has General, Playback, Advanced and About tabs.
