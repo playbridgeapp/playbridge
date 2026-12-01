@@ -207,7 +207,7 @@ Browser detection depends on what each browser exposes. Protected streams may re
 | Episode queue and auto-advance | ✓ | ✓ | ✓ | Phone-managed; the phone must remain active |
 | Resume and watch-progress tracking | ✓ | ✓ | ✓ | ✓, when the renderer reports usable playback status |
 | External subtitles and audio/subtitle selection | ✓ | ✓ | ✓ | Not exposed through PlayBridge |
-| Receiver history and favorites | ✓ | ✓ | ✓ | No receiver UI; progress remains on the phone |
+| Receiver history and bookmarks | ✓ | ✓ | ✓ | No receiver UI; progress remains on the phone |
 | Web playback on the receiver | Optional GeckoView plugin or system WebView | — | Browser-extension bridge | — |
 | In-app updates | ✓ | — | ✓ | N/A |
 

@@ -76,7 +76,7 @@ App Review can't pair a receiver it doesn't have. Before submitting:
 Why this is accurate (Apple counts data as *collected* only when it leaves the device to the developer or its partners):
 
 - No account, analytics, advertising or crash-reporting SDK, and no PlayBridge server.
-- History, bookmarks, downloads, cast history, favorites and pairing data stay on the device (history on the TV is encrypted).
+- Bookmarks, downloads, cast history and pairing data stay on the device (history on the TV is encrypted).
 - Media and subtitle requests go to the servers the user browses to or casts from. The playback-progress webhook goes only to an HTTPS address the sender supplies for that cast (for example, the user's own media server). Neither goes to PlayBridge or a partner.
 
 **Tracking:** No. Both privacy manifests already declare `NSPrivacyTracking = false` and no collected data types.
