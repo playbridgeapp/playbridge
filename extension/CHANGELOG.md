@@ -8,7 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Media on your local network**: A website that plays video from a private address, such as a server on your home network, now asks once whether it may. Before, those casts failed on the receiver with "local-network media permission is required". The prompt shows the exact addresses, and removing the site forgets them.
 
 ### Changed
-- **Pre-play opt-in**: Website casts can pass `preplay: true` to ask the receiver for its pre-play screen. It is off unless asked, and `skipPreplay` still wins.
+- **Pre-play screen is off by default**: Casting from a website no longer opens the receiver's pre-play screen unless the site asks for it with `preplay: true`. `skipPreplay` still wins.
 
 ### Fixed
 - **Seeking after casting through the desktop app**: Browser-only request headers such as `Range` are no longer captured with a video, so players (including other devices in a Watch Together party) don't restart from the beginning on every seek.
