@@ -281,6 +281,9 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
   QueueItem? _prePlayItem;
   double? _prePlayPrevVolume;
 
+  /// The video is held paused at its start while the pre-play screen counts down.
+  bool _prePlayHeld = false;
+
   /// The pre-play screen is lifting: it fades out over [_prePlayFade], then goes.
   bool _prePlayLeaving = false;
   Timer? _prePlayLeaveTimer;
@@ -750,7 +753,8 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
 
   /// Show the pre-play screen for remote casts that opt in with `preplay` and
   /// carry visual metadata.
-  /// The video keeps buffering underneath, muted; volume is restored on start.
+  /// The video loads underneath, muted, and is held paused once it is ready;
+  /// start resumes it and restores the volume.
   void _maybeShowPrePlay() {
     final idx = _player.currentIndex;
     final item =
@@ -763,6 +767,7 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
       return;
     }
     _prePlayPrevVolume ??= _player.volume;
+    _prePlayHeld = false;
     unawaited(_player.setVolume(0));
     _prePlayLeaveTimer?.cancel();
     setState(() {
@@ -775,6 +780,10 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
     final prev = _prePlayPrevVolume;
     _prePlayPrevVolume = null;
     if (prev != null) unawaited(_player.setVolume(prev));
+    if (_prePlayHeld) {
+      _prePlayHeld = false;
+      if (_player.queue.isNotEmpty) unawaited(_player.resume());
+    }
     if (_prePlayItem == null || !mounted) return;
     _prePlayLeaveTimer?.cancel();
     if (!fade) {
@@ -831,6 +840,11 @@ class _ReceiverAppState extends State<ReceiverApp> with WindowListener {
         _player.state == 'playing' &&
         !_player.isOpening) {
       _startedItem = _currentItem;
+      // Ready: hold the first frame instead of letting the video play behind the screen.
+      if (_prePlayItem != null && !_prePlayLeaving) {
+        _prePlayHeld = true;
+        unawaited(_player.pause());
+      }
     }
     final chromePlaying = _playing && _started;
     if (chromePlaying != _lastChromePlaying) {
