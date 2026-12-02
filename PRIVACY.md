@@ -71,7 +71,7 @@ local network.
 
 ## Android TV and Fire TV (receiver)
 
-**On the TV.** Playback history and favorites, including each item's media
+**On the TV.** Playback history and bookmarks, including each item's media
 address, title, request headers, playback position, and track choices. Turn this
 off with **Save playback history** in Settings, and clear it from the library.
 The receiver also stores paired senders and their tokens, plus its own TLS
@@ -102,7 +102,7 @@ Websites you open in it receive ordinary browser requests.
 
 ## Desktop (macOS, Windows, Linux)
 
-**On your computer.** Cast history and favorites (media address, title, and the
+**On your computer.** Cast history and bookmarks (media address, title, and the
 request headers needed to replay), settings, paired senders, the TVs this
 computer has paired with (token and certificate fingerprint), and the app's TLS
 identity. Senders that pair with Desktop are stored as one-way verifiers, not the
@@ -180,7 +180,7 @@ in-app browser and handles data under its own policy.
 
 ## Apple TV (receiver, TestFlight beta)
 
-The Apple TV receiver stores cast history and favorites on the Apple TV,
+The Apple TV receiver stores cast history and bookmarks on the Apple TV,
 including media addresses, titles, request headers sent with a cast, and playback
 position for resuming. History is encrypted with a key kept in the Apple TV
 Keychain. You can turn it off with **Save Cast History** in Settings and erase it
