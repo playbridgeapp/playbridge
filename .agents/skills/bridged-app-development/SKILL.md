@@ -105,7 +105,8 @@ Rules that hosts enforce:
 - **Stay inside the request limits** in the spec's *Request limits* table:
   ids of at most 128 characters (so not page URLs), 50 items per call, 200
   per session, and only allowlisted header names. A breach rejects the whole
-  request with a bare `invalid_request`.
+  request with `invalid_request`; the error message names the rule on current
+  hosts.
 - **Photos** are items with an `image/*` `contentType` or an image file
   extension. Websites can't set a display time, so each photo stays up until
   the user presses Next.

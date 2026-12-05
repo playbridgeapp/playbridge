@@ -1413,7 +1413,10 @@ class BrowserActivity : ComponentActivity() {
                             val requestedPrivateOrigins =
                                 linkedPageCastCoordinator.messageRequestedPrivateOrigins(message)
                                     ?: run {
-                                        linkedPageCastCoordinator.reject(message.optString("bridgeRequestId"), "invalid_request")
+                                        linkedPageCastCoordinator.reject(
+                                            message.optString("bridgeRequestId"), "invalid_request",
+                                            LinkedPageCastCoordinator.PRIVATE_ORIGINS_RULE,
+                                        )
                                         return@launch
                                     }
                             val stillMatches = Components.isCurrentPageNavigation(tabId, navigationGeneration) &&
@@ -1460,7 +1463,10 @@ class BrowserActivity : ComponentActivity() {
                     }
                     val request = linkedPageCastCoordinator.parseOpen(message)
                     if (request == null) {
-                        linkedPageCastCoordinator.reject(message.optString("bridgeRequestId"), "invalid_request")
+                        linkedPageCastCoordinator.reject(
+                            message.optString("bridgeRequestId"), "invalid_request",
+                            linkedPageCastCoordinator.openRejectionReason(message),
+                        )
                         return@linkedRequest
                     }
                     if (!Components.isCurrentPageNavigation(
@@ -1486,7 +1492,10 @@ class BrowserActivity : ComponentActivity() {
                     lifecycleScope.launch {
                         val requestedPrivateOrigins = linkedPageCastCoordinator.requestedPrivateOrigins(request)
                             ?: run {
-                                linkedPageCastCoordinator.reject(request.bridgeRequestId, "invalid_request")
+                                linkedPageCastCoordinator.reject(
+                                    request.bridgeRequestId, "invalid_request",
+                                    LinkedPageCastCoordinator.PRIVATE_ORIGINS_RULE,
+                                )
                                 return@launch
                             }
                         if (!Components.isCurrentPageNavigation(
