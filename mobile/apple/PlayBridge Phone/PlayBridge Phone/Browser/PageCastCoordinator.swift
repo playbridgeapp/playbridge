@@ -185,7 +185,7 @@ final class PageCastCoordinator: ObservableObject {
             try PageCastRequest.rejectSenderOnlyFields(message)
             try PageCastRequest.rejectSenderOnlyFields(request.payload)
         } catch {
-            reply(request, error: "invalid_request"); return
+            reply(request, error: "invalid_request", detail: (error as? PageCastError)?.detail); return
         }
         if request.operation == "destination" {
             guard request.isCurrent(requireActive: true), transport != nil else { reply(request, error: "not_allowed"); return }
@@ -247,7 +247,7 @@ final class PageCastCoordinator: ObservableObject {
                 guard pending === request else { return }
                 let code = (error as? PageCastError)?.code ?? (error is CancellationError ? "session_ended" : "cast_failed")
                 if request.operation == "play" { transport?.cancelWebsiteLocalPreparation() }
-                reply(request, error: code)
+                reply(request, error: code, detail: (error as? PageCastError)?.detail)
                 completePending()
                 // Legacy cast() has no promise. Report a useful native error as well.
                 if code == "party_unsupported" || (request.operation == "cast"
@@ -467,11 +467,11 @@ final class PageCastCoordinator: ObservableObject {
             if let failure = link.replace(parsed.items, startIndex: parsed.startIndex) { try refuse(failure) }
             session.need = nil; session.lastAcceptedNeed = nil; session.endOfList = false
         } else {
-            guard link.knownIds.count + ids.count <= 200 else { throw PageCastError(code: "resource_limit") }
-            guard link.knownIds.isDisjoint(with: ids) else { throw PageCastError(code: "invalid_request") }
+            guard link.knownIds.count + ids.count <= 200 else { throw PageCastError(code: "resource_limit", detail: "session exceeds 200 items") }
+            guard link.knownIds.isDisjoint(with: ids) else { throw PageCastError.invalid("item id is already in the session") }
             if let suppliedID {
                 guard let need = session.need, need.id == suppliedID else { throw PageCastError(code: "stale_request") }
-                guard items.count <= need.count else { throw PageCastError(code: "invalid_request") }
+                guard items.count <= need.count else { throw PageCastError.invalid("more items than requested") }
                 if !items.isEmpty, let failure = link.supply(items) {
                     if failure.clearNeed {
                         session.need = nil; session.lastAcceptedNeed = suppliedID
@@ -641,11 +641,11 @@ final class PageCastCoordinator: ObservableObject {
             session.ids = ids; session.need = nil; session.lastAcceptedNeed = nil
             session.endOfList = false; session.awaitingPlaylist = true; session.hasSeenPlayer = false
         } else {
-            guard session.ids.count + ids.count <= 200 else { throw PageCastError(code: "resource_limit") }
-            guard Set(session.ids).isDisjoint(with: ids) else { throw PageCastError(code: "invalid_request") }
+            guard session.ids.count + ids.count <= 200 else { throw PageCastError(code: "resource_limit", detail: "session exceeds 200 items") }
+            guard Set(session.ids).isDisjoint(with: ids) else { throw PageCastError.invalid("item id is already in the session") }
             if suppliedID != nil {
                 guard session.need?.id == suppliedID else { throw PageCastError(code: "stale_request") }
-                guard items.count <= (session.need?.count ?? 0) else { throw PageCastError(code: "invalid_request") }
+                guard items.count <= (session.need?.count ?? 0) else { throw PageCastError.invalid("more items than requested") }
             }
             if session.local {
                 transport.appendWebsiteLocalItems(items.map { var item = $0; item["allowedPrivateOrigins"] = combined.sorted(); return item },
@@ -802,9 +802,9 @@ final class PageCastCoordinator: ObservableObject {
               let transport, active.byDestination ? transport.playbackDestination["id"] as? String == active.receiverID : (!transport.isAirPlay && !transport.isExternalReceiver && transport.destinationID == active.receiverID) else { return nil }
         return active
     }
-    private func reply(_ request: Request, error: String? = nil, sessionID: String? = nil) {
+    private func reply(_ request: Request, error: String? = nil, sessionID: String? = nil, detail: String? = nil) {
         var message: [String: Any] = ["requestId": request.requestID, "ok": error == nil]
-        if let error { message["error"] = error; message["message"] = Self.message(for: error) }
+        if let error { message["error"] = error; message["message"] = detail ?? Self.message(for: error) }
         if let sessionID { message["sessionId"] = sessionID }
         request.deliver(message)
     }

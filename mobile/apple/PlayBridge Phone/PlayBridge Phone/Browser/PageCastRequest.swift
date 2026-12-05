@@ -4,6 +4,10 @@ import Darwin
 
 struct PageCastError: Error {
     let code: String
+    /// The broken rule, sent to the page as the error message. Never holds request values.
+    var detail: String? = nil
+
+    static func invalid(_ detail: String) -> PageCastError { PageCastError(code: "invalid_request", detail: detail) }
 }
 
 /// The native trust boundary for requests from page JavaScript. Never forward the
@@ -23,10 +27,10 @@ struct PageCastRequest {
         if let array = value as? [[String: Any]] {
             for item in array { try rejectSenderOnlyFields(item) }
         } else if let source = value as? [String: Any] {
-            guard !source.keys.contains("progressWebhook") else { throw PageCastError(code: "invalid_request") }
+            guard !source.keys.contains("progressWebhook") else { throw PageCastError.invalid("progressWebhook is not available to websites") }
             if let items = source["items"] as? [[String: Any]] {
                 for item in items {
-                    guard !item.keys.contains("progressWebhook") else { throw PageCastError(code: "invalid_request") }
+                    guard !item.keys.contains("progressWebhook") else { throw PageCastError.invalid("progressWebhook is not available to websites") }
                 }
             }
         }
@@ -38,20 +42,20 @@ struct PageCastRequest {
         let source: [String: Any]
         if let array = value as? [Any], !linked { source = ["items": array] }
         else if let object = value as? [String: Any] { source = object }
-        else { throw PageCastError(code: "invalid_request") }
+        else { throw PageCastError.invalid("request must be an object") }
         let items = try parseItems(source["items"] ?? (linked ? [] : [source]), linked: linked)
         let requestedIndex = integer(source["startIndex"]) ?? 0
-        if linked && !(0..<items.count).contains(requestedIndex) { throw PageCastError(code: "invalid_request") }
+        if linked && !(0..<items.count).contains(requestedIndex) { throw PageCastError.invalid("startIndex is outside items") }
         let initialOrientation: String?
         if let value = source["initialOrientation"] {
             guard let orientation = value as? String, ["auto", "portrait", "landscape"].contains(orientation) else {
-                throw PageCastError(code: "invalid_request")
+                throw PageCastError.invalid("initialOrientation must be auto, portrait or landscape")
             }
             initialOrientation = orientation
         } else { initialOrientation = nil }
         let metadata = try source["metadata"].map(parseMetadata)
-        if let skip = source["skipPreplay"], !isBoolean(skip) { throw PageCastError(code: "invalid_request") }
-        if let preplay = source["preplay"], !isBoolean(preplay) { throw PageCastError(code: "invalid_request") }
+        if let skip = source["skipPreplay"], !isBoolean(skip) { throw PageCastError.invalid("skipPreplay must be a boolean") }
+        if let preplay = source["preplay"], !isBoolean(preplay) { throw PageCastError.invalid("preplay must be a boolean") }
         return PageCastRequest(items: items, startIndex: max(0, min(requestedIndex, items.count - 1)),
                                metadata: metadata, skipPreplay: source["skipPreplay"] as? Bool ?? false,
                                preplay: source["preplay"] as? Bool ?? false,
@@ -62,15 +66,15 @@ struct PageCastRequest {
         try checkSize(value)
         try rejectSenderOnlyFields(value)
         guard let values = value as? [[String: Any]], values.count <= 50,
-              allowEmpty || !values.isEmpty else { throw PageCastError(code: "invalid_request") }
+              allowEmpty || !values.isEmpty else { throw PageCastError.invalid("items must hold 1 to 50 items") }
         var ids = Set<String>()
         return try values.map { source in
-            guard let url = source["url"] as? String, validateURL(url) else { throw PageCastError(code: "invalid_request") }
+            guard let url = source["url"] as? String, validateURL(url) else { throw PageCastError.invalid("item url must be an http or https URL") }
             guard !BrowserCastingPolicy.blocks(URL(string: url)) else { throw PageCastError(code: "not_allowed") }
             var item: [String: Any] = ["url": url, "detectedBy": linked ? "linked_page" : "page_cast"]
             if linked {
                 guard let id = source["id"] as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                      id.utf16.count <= 128, ids.insert(id).inserted else { throw PageCastError(code: "invalid_request") }
+                      id.utf16.count <= 128, ids.insert(id).inserted else { throw PageCastError.invalid(idRule(source["id"], seen: ids)) }
                 item["id"] = id
             }
             for (key, maxLength) in [("title", 4096), ("contentType", 256)] {
@@ -78,34 +82,34 @@ struct PageCastRequest {
             }
             if let value = source["headers"] { item["headers"] = try parseHeaders(value) }
             if let value = source["mediaKind"] {
-                guard let kind = value as? String, ["video", "audio", "image"].contains(kind) else { throw PageCastError(code: "invalid_request") }
+                guard let kind = value as? String, ["video", "audio", "image"].contains(kind) else { throw PageCastError.invalid("mediaKind must be video, audio or image") }
                 item["mediaKind"] = kind
             }
             if let value = source["displayDurationMs"] {
-                guard let duration = integer(value), duration >= 0 else { throw PageCastError(code: "invalid_request") }
+                guard let duration = integer(value), duration >= 0 else { throw PageCastError.invalid("displayDurationMs must be a whole number of 0 or more") }
                 item["displayDurationMs"] = duration
             }
             if let value = source["startPositionMs"] {
                 guard let position = integer(value), position >= 0, position <= 604_800_000 else {
-                    throw PageCastError(code: "invalid_request")
+                    throw PageCastError.invalid("startPositionMs must be a whole number from 0 to 604800000")
                 }
                 item["start_position_ms"] = position
             }
             var subtitleCount = 0
             if let value = source["subtitles"] {
-                guard let urls = value as? [String], urls.count <= 16, urls.allSatisfy(validateURL) else { throw PageCastError(code: "invalid_request") }
+                guard let urls = value as? [String], urls.count <= 16, urls.allSatisfy(validateURL) else { throw PageCastError.invalid("subtitles must be at most 16 http or https URLs") }
                 item["subtitles"] = urls
                 subtitleCount += urls.count
             }
             if let value = source["subtitleResources"] {
-                guard let resources = value as? [[String: Any]], resources.count <= 16 else { throw PageCastError(code: "invalid_request") }
+                guard let resources = value as? [[String: Any]], resources.count <= 16 else { throw PageCastError.invalid("subtitleResources must be at most 16 objects") }
                 item["subtitleResources"] = try resources.map { source -> [String: Any] in
-                    guard let url = source["url"] as? String, validateURL(url) else { throw PageCastError(code: "invalid_request") }
+                    guard let url = source["url"] as? String, validateURL(url) else { throw PageCastError.invalid("subtitle url must be an http or https URL") }
                     var resource: [String: Any] = ["url": url]
                     if let headers = source["headers"] { resource["headers"] = try parseHeaders(headers) }
                     for (key, limit) in [("label", 256), ("language", 64)] {
                         if let value = source[key] {
-                            guard let text = value as? String, !text.isEmpty, text.utf16.count <= limit else { throw PageCastError(code: "invalid_request") }
+                            guard let text = value as? String, !text.isEmpty, text.utf16.count <= limit else { throw PageCastError.invalid("subtitle \(key) must be 1 to \(limit) characters") }
                             resource[key] = text
                         }
                     }
@@ -113,7 +117,7 @@ struct PageCastRequest {
                 }
                 subtitleCount += resources.count
             }
-            guard subtitleCount <= 16 else { throw PageCastError(code: "invalid_request") }
+            guard subtitleCount <= 16 else { throw PageCastError.invalid("subtitles exceed 16 per item") }
             if let metadata = source["metadata"] { item["visualMetadata"] = try parseMetadata(metadata) }
             return item
         }
@@ -171,7 +175,7 @@ struct PageCastRequest {
             for raw in uniqueURLs {
                 try Task.checkCancellation()
                 guard let origin = PageCastNetworkPolicy.origin(raw),
-                      let host = PageCastNetworkPolicy.components(raw)?.host else { throw PageCastError(code: "invalid_request") }
+                      let host = PageCastNetworkPolicy.components(raw)?.host else { throw PageCastError.invalid("item url must be an http or https URL") }
                 let classification: PageCastNetworkPolicy.AddressClass
                 if let cached = classifications[host] { classification = cached }
                 else {
@@ -185,7 +189,7 @@ struct PageCastRequest {
                 }
             }
             try Task.checkCancellation()
-            guard result.count <= 16 else { throw PageCastError(code: "invalid_request") }
+            guard result.count <= 16 else { throw PageCastError.invalid("privateNetworkOrigins must be at most 16 bare http or https origins") }
             return result
         }
         return try await withTaskCancellationHandler(operation: { try await lookup.value }, onCancel: { lookup.cancel() })
@@ -193,14 +197,14 @@ struct PageCastRequest {
 
     static func parsePrivateOrigins(_ value: Any?) throws -> Set<String> {
         guard let value else { return [] }
-        guard let values = value as? [String], values.count <= 16 else { throw PageCastError(code: "invalid_request") }
+        guard let values = value as? [String], values.count <= 16 else { throw PageCastError.invalid("privateNetworkOrigins must be at most 16 bare http or https origins") }
         var result = Set<String>()
         for raw in values {
             guard let parts = PageCastNetworkPolicy.components(raw), ["", "/"].contains(parts.path),
                   parts.query == nil, parts.fragment == nil, let host = parts.host,
                   !PageCastNetworkPolicy.isLoopbackHost(host),
-                  let origin = PageCastNetworkPolicy.origin(raw) else { throw PageCastError(code: "invalid_request") }
-            if let literal = PageCastNetworkPolicy.literalClass(host), literal == .forbidden { throw PageCastError(code: "invalid_request") }
+                  let origin = PageCastNetworkPolicy.origin(raw) else { throw PageCastError.invalid("privateNetworkOrigins must be at most 16 bare http or https origins") }
+            if let literal = PageCastNetworkPolicy.literalClass(host), literal == .forbidden { throw PageCastError.invalid("privateNetworkOrigins must be at most 16 bare http or https origins") }
             result.insert(origin)
         }
         return result
@@ -208,7 +212,7 @@ struct PageCastRequest {
 
     private static func checkSize(_ value: Any) throws {
         guard JSONSerialization.isValidJSONObject(value), let data = try? JSONSerialization.data(withJSONObject: value),
-              data.count <= 64 * 1024 else { throw PageCastError(code: "invalid_request") }
+              data.count <= 64 * 1024 else { throw PageCastError.invalid("request must be JSON of at most 64 KiB") }
     }
 
     static func integer(_ value: Any?) -> Int? {
@@ -224,22 +228,43 @@ struct PageCastRequest {
     }
 
     private static func parseHeaders(_ value: Any) throws -> [String: String] {
-        guard let headers = value as? [String: String], headers.count <= 16 else { throw PageCastError(code: "invalid_request") }
+        guard let headers = value as? [String: String], headers.count <= 16 else { throw PageCastError.invalid("headers must be at most 16 string entries") }
         let allowed = Set(["authorization", "cookie", "referer", "origin", "user-agent", "accept", "accept-language"])
         var names = Set<String>()
         var bytes = 0
         for (name, value) in headers {
             let lower = name.lowercased()
+            let repeated = names.contains(lower)
             bytes += name.utf8.count + value.utf8.count
             guard allowed.contains(lower), names.insert(lower).inserted, bytes <= 16 * 1024,
                   !value.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }),
-                  !(lower == "origin" || lower == "referer") || validateURL(value) else { throw PageCastError(code: "invalid_request") }
+                  !(lower == "origin" || lower == "referer") || validateURL(value) else { throw PageCastError.invalid(headerRule(name, value, repeated: repeated, allowed: allowed, bytes: bytes)) }
         }
         return headers
     }
 
+    private static func idRule(_ value: Any?, seen: Set<String>) -> String {
+        guard let id = value as? String, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return "item id is required" }
+        if id.utf16.count > 128 { return "item id exceeds 128 characters" }
+        return "item ids must be unique"
+    }
+
+    private static func headerRule(_ name: String, _ value: String, repeated: Bool, allowed: Set<String>, bytes: Int) -> String {
+        let lower = name.lowercased()
+        // Only a plain token is echoed back, and never the value.
+        let token = !name.isEmpty && name.utf8.allSatisfy { byte in
+            (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte) || "!#$%&'*+.^_`|~-".utf8.contains(byte)
+        }
+        if !token { return "header name is invalid" }
+        if !allowed.contains(lower) { return "header name not allowed: \(lower.prefix(64))" }
+        if repeated { return "header name repeated: \(lower)" }
+        if bytes > 16 * 1024 { return "headers exceed 16 KiB" }
+        if value.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }) { return "header \(lower) contains control characters" }
+        return "header \(lower) must be an http or https URL"
+    }
+
     private static func parseMetadata(_ value: Any) throws -> [String: Any] {
-        guard let object = value as? [String: Any] else { throw PageCastError(code: "invalid_request") }
+        guard let object = value as? [String: Any] else { throw PageCastError.invalid("metadata must be an object") }
         var keys = 0
         func validate(_ value: Any, depth: Int) -> Bool {
             guard depth <= 8 else { return false }
@@ -256,33 +281,33 @@ struct PageCastRequest {
             }
             return false
         }
-        guard validate(object, depth: 0), let data = try? JSONSerialization.data(withJSONObject: object), data.count <= 16 * 1024 else { throw PageCastError(code: "invalid_request") }
+        guard validate(object, depth: 0), let data = try? JSONSerialization.data(withJSONObject: object), data.count <= 16 * 1024 else { throw PageCastError.invalid("metadata is too large or too deeply nested") }
         // Mirror VisualMetadata's schema instead of forwarding unknown keys to
         // strict receivers. Android's decoder similarly ignores unknown fields.
         var result: [String: Any] = [:]
         let strings = ["title", "year", "rating", "runtime", "overview", "episodeTitle", "imdbId", "tmdbId", "artist", "album", "albumArtist"]
         for key in strings {
             if let value = object[key], !(value is NSNull) {
-                guard let text = value as? String else { throw PageCastError(code: "invalid_request") }
+                guard let text = value as? String else { throw PageCastError.invalid("metadata field has the wrong type") }
                 result[key] = text
             }
         }
         if result["title"] == nil { result["title"] = "" }
         for key in ["posterUrl", "backdropUrl", "logoUrl", "artworkUrl"] {
             if let value = object[key], !(value is NSNull) {
-                guard let text = value as? String, validateURL(text) else { throw PageCastError(code: "invalid_request") }
+                guard let text = value as? String, validateURL(text) else { throw PageCastError.invalid("metadata artwork must be an http or https URL") }
                 result[key] = text
             }
         }
         for key in ["genres", "cast", "director"] {
             if let value = object[key] {
-                guard let array = value as? [String] else { throw PageCastError(code: "invalid_request") }
+                guard let array = value as? [String] else { throw PageCastError.invalid("metadata field has the wrong type") }
                 result[key] = array
             }
         }
         for key in ["season", "episode", "trackNumber"] {
             if let value = object[key], !(value is NSNull) {
-                guard let number = integer(value), number >= 0, number <= Int(Int32.max) else { throw PageCastError(code: "invalid_request") }
+                guard let number = integer(value), number >= 0, number <= Int(Int32.max) else { throw PageCastError.invalid("metadata number is out of range") }
                 result[key] = number
             }
         }

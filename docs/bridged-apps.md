@@ -96,7 +96,7 @@ Receivers can show a title-only pre-play screen while a video connects: the titl
 
 ### Request limits
 
-Hosts validate every website request and reject it as a whole when any limit is exceeded. Item rejections use `invalid_request`; the session limit uses `resource_limit`. The error does not say which rule failed, so check requests against this table. The source of truth is `parseItems` and its constants in `mobile/android/.../browser/LinkedPageCastCoordinator.kt` and `PageCastRequest.swift` on iOS.
+Hosts validate every website request and reject it as a whole when any limit is exceeded. Item rejections use `invalid_request`; the session limit uses `resource_limit`. The error's `message` names the broken rule on Android, iOS and the desktop extension (for example `item id exceeds 128 characters`). It is meant for developers: branch on `code`, not on the text, which may change and differs slightly between hosts. Older hosts send a generic message. The source of truth is `parseItems` and its constants in `mobile/android/.../browser/LinkedPageCastCoordinator.kt` and `PageCastRequest.swift` on iOS.
 
 | Rule | Limit |
 |---|---|

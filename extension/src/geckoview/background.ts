@@ -15,6 +15,7 @@ import {
   normalizeLinkedJumpPayload,
   normalizeLinkedPageCastPayload,
   normalizeLinkedSupplyPayload,
+  pageCastRejectionReason,
   normalizePageCastPayload,
   pageCastRequestWithinLimit,
   pageCastHasSenderOnlyFields,
@@ -412,7 +413,7 @@ async function handleLinkedPageRequest(
   const origin = pageOrigin(sender.tab?.url);
   if (tabId == null || sender.frameId !== 0 || !origin ||
       (sender.url !== undefined && pageOrigin(sender.url) !== origin)) return linkedError("invalid_request");
-  if (!pageCastRequestWithinLimit(message.payload ?? {})) return linkedError("resource_limit");
+  if (!pageCastRequestWithinLimit(message.payload ?? {})) return linkedError("resource_limit", "request exceeds 64 KiB");
   if (pageCastHasSenderOnlyFields(message) || pageCastHasSenderOnlyFields(message.payload)) {
     return linkedError("invalid_request", "progressWebhook is not available to websites");
   }
@@ -431,7 +432,9 @@ async function handleLinkedPageRequest(
   if (opening || operation === "replace") payload = normalizeLinkedPageCastPayload(message.payload);
   if (operation === "play") {
     const destinationId = (message.payload as Record<string, unknown>)?.destinationId;
-    if (typeof destinationId !== "string" || !destinationId || destinationId.length > 256) return linkedError("invalid_request");
+    if (typeof destinationId !== "string" || !destinationId || destinationId.length > 256) {
+      return linkedError("invalid_request", "destinationId must be 1 to 256 characters");
+    }
     if (payload) payload = { ...payload as object, destinationId };
   }
   else if (operation === "append") payload = normalizeLinkedAppendPayload(message.payload);
@@ -439,7 +442,13 @@ async function handleLinkedPageRequest(
   else if (operation === "supply") payload = normalizeLinkedSupplyPayload(message.payload);
   else if (operation === "unlink") payload = {};
   else if (operation === "ping") payload = { ready: true };
-  if (!payload || !operation) return linkedError("invalid_request");
+  if (!payload || !operation) {
+    const normalize = opening || operation === "replace" ? normalizeLinkedPageCastPayload
+      : operation === "append" ? normalizeLinkedAppendPayload
+      : operation === "jump" ? normalizeLinkedJumpPayload
+      : operation === "supply" ? normalizeLinkedSupplyPayload : undefined;
+    return linkedError("invalid_request", normalize && pageCastRejectionReason(normalize, message.payload));
+  }
   let sessionId = message.sessionId ?? undefined;
   if (opening) sessionId = randomId();
   if (!sessionId) return linkedError("session_ended");

@@ -62,6 +62,8 @@ data class LinkedPageCastItem(
     val payload: PlayPayload,
 )
 
+private class PageRequestRejected(reason: String) : Exception(reason)
+
 internal fun linkedQueueDemand(
     prefetchWindow: Int,
     currentIndex: Int,
@@ -232,7 +234,10 @@ class LinkedPageCastCoordinator internal constructor(
 
     fun accept(bridgeRequestId: String) = engine.accept(bridgeRequestId)
 
-    fun reject(bridgeRequestId: String, error: String) = engine.reject(bridgeRequestId, error)
+    fun reject(bridgeRequestId: String, error: String, message: String? = null) =
+        engine.reject(bridgeRequestId, error, message)
+
+    fun openRejectionReason(message: JSONObject): String? = Companion.openRejectionReason(message)
 
     fun supersedeIfActive() = engine.supersedeIfActive()
 
@@ -465,6 +470,12 @@ class LinkedPageCastCoordinator internal constructor(
 
     companion object {
         private const val TAG = "LinkedPageCast"
+        internal const val PRIVATE_ORIGINS_RULE =
+            "privateNetworkOrigins must be at most 16 bare http or https origins"
+        private const val WEBHOOK_REJECTED = "progressWebhook is not available to websites"
+        private const val START_POSITION_RULE = "startPositionMs must be a whole number from 0 to 604800000"
+        private const val SUBTITLE_COUNT_RULE = "subtitles exceed 16 per item"
+        private const val SUBTITLE_URL_RULE = "subtitle url must be an http or https URL"
         private const val MAX_ITEMS = 50
         internal const val MAX_SESSION_ITEMS = 200
         private const val MAX_SUBTITLES = 16
@@ -480,42 +491,51 @@ class LinkedPageCastCoordinator internal constructor(
         )
 
         // Pure request validation shared by the live coordinator and JVM rejection tests.
-        internal fun parseOpenMessage(message: JSONObject): LinkedPageCastOpenRequest? = runCatching {
+        internal fun parseOpenMessage(message: JSONObject): LinkedPageCastOpenRequest? =
+            runCatching { parseOpenOrThrow(message) }.getOrNull()
+
+        /** The rule a rejected open or play message broke, for the page's error message. */
+        internal fun openRejectionReason(message: JSONObject): String? =
+            (runCatching { parseOpenOrThrow(message) }.exceptionOrNull() as? PageRequestRejected)?.message
+
+        private fun parseOpenOrThrow(message: JSONObject): LinkedPageCastOpenRequest {
             val bridgeRequestId = message.requiredShortString("bridgeRequestId", 128)
             val sessionId = message.requiredShortString("sessionId", 128)
-            val origin = PageCastConsentStore.normalizeOrigin(message.optString("origin")) ?: return null
+            val origin = PageCastConsentStore.normalizeOrigin(message.optString("origin")) ?: reject("origin is not supported")
             val tabId = message.getInt("tabId")
             val navigationGeneration = message.getLong("navigationGeneration")
-            if (tabId < 0 || navigationGeneration < 0) return null
-            val payload = message.optJSONObject("payload") ?: return null
-            if (message.has("progressWebhook") || payload.has("progressWebhook")) return null
-            if (payload.toString().toByteArray().size > MAX_REQUEST_BYTES) return null
+            if (tabId < 0 || navigationGeneration < 0) reject("tab identity is invalid")
+            val payload = message.optJSONObject("payload") ?: reject("payload must be an object")
+            if (message.has("progressWebhook") || payload.has("progressWebhook")) reject(WEBHOOK_REJECTED)
+            if (payload.toString().toByteArray().size > MAX_REQUEST_BYTES) reject("request exceeds 64 KiB")
             val destinationId = if (message.optString("type") == "linked_play") {
-                payload.requiredShortString("destinationId", 256)
+                (payload.opt("destinationId") as? String)?.takeIf { it.isNotBlank() && it.length <= 256 }
+                    ?: reject("destinationId must be 1 to 256 characters")
             } else null
             val initialOrientation = if (payload.has("initialOrientation")) {
-                PhonePlayerOpeningOrientation.parse(payload.opt("initialOrientation")) ?: return null
+                PhonePlayerOpeningOrientation.parse(payload.opt("initialOrientation"))
+                    ?: reject("initialOrientation must be auto, portrait or landscape")
             } else null
-            val items = parseItems(payload.optJSONArray("items"), emptySet()) ?: return null
+            val items = parseItemsOrThrow(payload.optJSONArray("items"), emptySet())
             val startIndex = payload.optInt("startIndex", 0)
-            if (startIndex !in items.indices) return null
+            if (startIndex !in items.indices) reject("startIndex is outside items")
             val metadata = payload.optJSONObject("metadata")?.let {
-                if (it.toString().toByteArray().size > MAX_METADATA_BYTES) return null
+                if (it.toString().toByteArray().size > MAX_METADATA_BYTES) reject("metadata exceeds 16 KiB")
                 com.playbridge.shared.protocol.decodeVisualMetadataJson(it.toString())
             }
             val preplayValue = payload.opt("preplay")
             val preplay = if (preplayValue == null || preplayValue == JSONObject.NULL) {
                 false
             } else {
-                preplayValue as? Boolean ?: return null
+                preplayValue as? Boolean ?: reject("preplay must be a boolean")
             }
             val skipPreplayValue = payload.opt("skipPreplay")
             val skipPreplay = if (skipPreplayValue == null || skipPreplayValue == JSONObject.NULL) {
                 false
             } else {
-                skipPreplayValue as? Boolean ?: return null
+                skipPreplayValue as? Boolean ?: reject("skipPreplay must be a boolean")
             }
-            LinkedPageCastOpenRequest(
+            return LinkedPageCastOpenRequest(
                 bridgeRequestId,
                 sessionId,
                 origin,
@@ -526,11 +546,11 @@ class LinkedPageCastCoordinator internal constructor(
                 metadata,
                 preplay,
                 skipPreplay,
-                parseRequestedPrivateOrigins(payload) ?: return null,
+                parseRequestedPrivateOrigins(payload) ?: reject(PRIVATE_ORIGINS_RULE),
                 destinationId,
                 initialOrientation,
             )
-        }.getOrNull()
+        }
 
         private fun parseRequestedPrivateOrigins(payload: JSONObject): Set<String>? {
             val values = payload.optJSONArray("privateNetworkOrigins") ?: return emptySet()
@@ -547,55 +567,70 @@ class LinkedPageCastCoordinator internal constructor(
         internal fun parseItems(
             array: JSONArray?,
             allowedPrivateOrigins: Collection<String>,
-        ): List<LinkedPageCastItem>? {
-            if (array == null || array.length() !in 1..MAX_ITEMS) return null
+        ): List<LinkedPageCastItem>? = runCatching { parseItemsOrThrow(array, allowedPrivateOrigins) }.getOrNull()
+
+        /** The rule a rejected item list broke, for the page's error message. */
+        internal fun itemsRejectionReason(array: JSONArray?): String? =
+            (runCatching { parseItemsOrThrow(array, emptySet()) }.exceptionOrNull() as? PageRequestRejected)?.message
+
+        private fun parseItemsOrThrow(
+            array: JSONArray?,
+            allowedPrivateOrigins: Collection<String>,
+        ): List<LinkedPageCastItem> {
+            if (array == null || array.length() !in 1..MAX_ITEMS) reject("items must hold 1 to 50 items")
             val items = buildList {
                 for (index in 0 until array.length()) {
-                    val obj = array.optJSONObject(index) ?: return null
-                    if (obj.has("progressWebhook")) return null
+                    val obj = array.optJSONObject(index) ?: reject("each item must be an object")
+                    if (obj.has("progressWebhook")) reject(WEBHOOK_REJECTED)
                     val id = obj.optString("id")
                     val url = obj.optString("url")
-                    if (id.isBlank() || id.length > 128 || !MediaNetworkPolicy.isHttpUrl(url)) return null
+                    if (id.isBlank()) reject("item id is required")
+                    if (id.length > 128) reject("item id exceeds 128 characters")
+                    if (!MediaNetworkPolicy.isHttpUrl(url)) reject("item url must be an http or https URL")
                     val title = obj.optString("title").ifBlank { null }
                     val contentType = obj.optString("contentType").ifBlank { null }
-                    if ((title?.length ?: 0) > 4_096 || (contentType?.length ?: 0) > 256) return null
+                    if ((title?.length ?: 0) > 4_096) reject("title exceeds 4096 characters")
+                    if ((contentType?.length ?: 0) > 256) reject("contentType exceeds 256 characters")
                     val startPositionValue = obj.opt("startPositionMs")
                     val startPositionMs: Long? = if (startPositionValue == null || startPositionValue === JSONObject.NULL) {
                         null
                     } else {
-                        val value = (startPositionValue as? Number)?.toDouble() ?: return null
-                        if (!value.isFinite() || value < 0 || value > 604_800_000 || value % 1 != 0.0) return null
+                        val value = (startPositionValue as? Number)?.toDouble() ?: reject(START_POSITION_RULE)
+                        if (!value.isFinite() || value < 0 || value > 604_800_000 || value % 1 != 0.0) {
+                            reject(START_POSITION_RULE)
+                        }
                         value.toLong()
                     }
-                    val headers = parseHeaders(obj.optJSONObject("headers")) ?: return null
+                    val headers = parseHeaders(obj.optJSONObject("headers"))
                     val subtitles = obj.optJSONArray("subtitles")?.let { values ->
-                        if (values.length() > MAX_SUBTITLES) return null
+                        if (values.length() > MAX_SUBTITLES) reject(SUBTITLE_COUNT_RULE)
                         buildList {
                             for (i in 0 until values.length()) {
                                 val subtitle = values.optString(i)
-                                if (!MediaNetworkPolicy.isHttpUrl(subtitle)) return null
+                                if (!MediaNetworkPolicy.isHttpUrl(subtitle)) reject(SUBTITLE_URL_RULE)
                                 add(subtitle)
                             }
                         }
                     }.orEmpty()
                     val subtitleResources = obj.optJSONArray("subtitleResources")?.let { values ->
-                        if (values.length() > MAX_SUBTITLES) return null
+                        if (values.length() > MAX_SUBTITLES) reject(SUBTITLE_COUNT_RULE)
                         buildList {
                             for (i in 0 until values.length()) {
-                                val resource = values.optJSONObject(i) ?: return null
+                                val resource = values.optJSONObject(i) ?: reject("each subtitle resource must be an object")
                                 val subtitleUrl = resource.optString("url")
-                                if (!MediaNetworkPolicy.isHttpUrl(subtitleUrl)) return null
-                                val resourceHeaders = parseHeaders(resource.optJSONObject("headers")) ?: return null
+                                if (!MediaNetworkPolicy.isHttpUrl(subtitleUrl)) reject(SUBTITLE_URL_RULE)
+                                val resourceHeaders = parseHeaders(resource.optJSONObject("headers"))
                                 val label = resource.optString("label").ifBlank { null }
                                 val language = resource.optString("language").ifBlank { null }
-                                if ((label?.length ?: 0) > 256 || (language?.length ?: 0) > 64) return null
+                                if ((label?.length ?: 0) > 256) reject("subtitle label exceeds 256 characters")
+                                if ((language?.length ?: 0) > 64) reject("subtitle language exceeds 64 characters")
                                 add(SubtitleResource(subtitleUrl, resourceHeaders, label, language))
                             }
                         }
                     }.orEmpty()
-                    if (subtitles.size + subtitleResources.size > MAX_SUBTITLES) return null
+                    if (subtitles.size + subtitleResources.size > MAX_SUBTITLES) reject(SUBTITLE_COUNT_RULE)
                     val metadata = obj.optJSONObject("metadata")?.let {
-                        if (it.toString().toByteArray().size > MAX_METADATA_BYTES) return null
+                        if (it.toString().toByteArray().size > MAX_METADATA_BYTES) reject("metadata exceeds 16 KiB")
                         com.playbridge.shared.protocol.decodeVisualMetadataJson(it.toString())
                     }
                     add(
@@ -617,31 +652,39 @@ class LinkedPageCastCoordinator internal constructor(
                     )
                 }
             }
-            return items.takeIf { it.map(LinkedPageCastItem::id).distinct().size == it.size }
+            if (items.map(LinkedPageCastItem::id).distinct().size != items.size) reject("item ids must be unique")
+            return items
         }
 
-        private fun parseHeaders(obj: JSONObject?): Map<String, String>? {
+        private fun parseHeaders(obj: JSONObject?): Map<String, String> {
             if (obj == null) return emptyMap()
-            if (obj.length() > MAX_HEADERS) return null
+            if (obj.length() > MAX_HEADERS) reject("headers exceed 16 entries")
             var bytes = 0
             val result = linkedMapOf<String, String>()
             val normalizedNames = mutableSetOf<String>()
             for (name in obj.keys()) {
                 val lowerName = name.lowercase(Locale.ROOT)
-                if (name != name.trim() || !HEADER_NAME.matches(name) || lowerName !in ALLOWED_HEADERS ||
-                    !normalizedNames.add(lowerName)
-                ) return null
-                val value = obj.opt(name) as? String ?: return null
-                if (value.any { it.code in 0..31 || it.code == 127 }) return null
-                if (lowerName in setOf("origin", "referer") && !MediaNetworkPolicy.isHttpUrl(value)) return null
+                if (name != name.trim() || !HEADER_NAME.matches(name)) reject("header name is invalid")
+                // Safe to echo: a token with no spaces or control characters, and never the value.
+                if (lowerName !in ALLOWED_HEADERS) reject("header name not allowed: ${lowerName.take(64)}")
+                if (!normalizedNames.add(lowerName)) reject("header name repeated: $lowerName")
+                val value = obj.opt(name) as? String ?: reject("header $lowerName must be a string")
+                if (value.any { it.code in 0..31 || it.code == 127 }) {
+                    reject("header $lowerName contains control characters")
+                }
+                if (lowerName in setOf("origin", "referer") && !MediaNetworkPolicy.isHttpUrl(value)) {
+                    reject("header $lowerName must be an http or https URL")
+                }
                 bytes += name.toByteArray().size + value.toByteArray().size
-                if (bytes > MAX_HEADER_BYTES) return null
+                if (bytes > MAX_HEADER_BYTES) reject("headers exceed 16 KiB")
                 result[name] = value
             }
             return result
         }
 
         private val HEADER_NAME = Regex("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
+
+        private fun reject(reason: String): Nothing = throw PageRequestRejected(reason)
 
         private fun JSONObject.requiredShortString(name: String, maxLength: Int): String {
             val value = getString(name)

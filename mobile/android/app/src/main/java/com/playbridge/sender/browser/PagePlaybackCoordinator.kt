@@ -176,7 +176,9 @@ class PagePlaybackCoordinator(
                     parsed.map { PageMediaProxy.route(it, PageMediaProxy.LOCAL_HOST, leases) }
                 }
                 if (active !== session) { reply(message, "session_ended"); return@launch }
-                if (items == null || !PagePlayerSession.supply(session.sessionId, payload.optString("requestId"), items,
+                if (parsed == null) {
+                    reply(message, "invalid_request", detail = LinkedPageCastCoordinator.itemsRejectionReason(array))
+                } else if (items == null || !PagePlayerSession.supply(session.sessionId, payload.optString("requestId"), items,
                         payload.optBoolean("endOfList"))) reply(message, "stale_request") else reply(message)
             }
             else -> reply(message, "unsupported_operation")
@@ -338,10 +340,19 @@ class PagePlaybackCoordinator(
         return pageDestinationIdMatches(id, rawId, request.origin, PageDestinationPrivacy.installSecret(context))
     }
 
-    private fun reply(message: JSONObject, error: String? = null, destination: JSONObject? = null) {
+    private fun reply(
+        message: JSONObject,
+        error: String? = null,
+        destination: JSONObject? = null,
+        detail: String? = null,
+    ) {
         Components.postLinkedMessage(JSONObject().put("type", "linked_result")
             .put("bridgeRequestId", message.optString("bridgeRequestId")).put("ok", error == null)
-            .apply { if (error != null) put("error", error); if (destination != null) put("destination", destination) })
+            .apply {
+                if (error != null) put("error", error)
+                if (detail != null) put("message", detail)
+                if (destination != null) put("destination", destination)
+            })
     }
     private fun replyRequest(request: LinkedPageCastOpenRequest) = reply(JSONObject().put("bridgeRequestId", request.bridgeRequestId))
     private fun reject(request: LinkedPageCastOpenRequest, error: String) = reply(JSONObject().put("bridgeRequestId", request.bridgeRequestId), error)

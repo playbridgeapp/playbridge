@@ -29,6 +29,58 @@ class LinkedPageCastCoordinatorTest {
     }
 
     @Test
+    fun `names the rule a rejected item broke`() {
+        fun reason(change: JSONObject.() -> Unit) = LinkedPageCastCoordinator.itemsRejectionReason(
+            JSONArray().put(validItem().apply(change)),
+        )
+        assertEquals("item id is required", reason { put("id", "") })
+        assertEquals("item id exceeds 128 characters", reason { put("id", "x".repeat(129)) })
+        assertEquals("item url must be an http or https URL", reason { put("url", "file:///a") })
+        assertEquals("title exceeds 4096 characters", reason { put("title", "x".repeat(4_097)) })
+        assertEquals("contentType exceeds 256 characters", reason { put("contentType", "x".repeat(257)) })
+        assertEquals(
+            "startPositionMs must be a whole number from 0 to 604800000",
+            reason { put("startPositionMs", -1) },
+        )
+        assertEquals("header name not allowed: x-foo", reason { put("headers", JSONObject().put("X-Foo", "secret")) })
+        assertEquals(
+            "header cookie contains control characters",
+            reason { put("headers", JSONObject().put("Cookie", "a\nb")) },
+        )
+        assertEquals(
+            "header origin must be an http or https URL",
+            reason { put("headers", JSONObject().put("Origin", "nope")) },
+        )
+        assertEquals("subtitle url must be an http or https URL", reason { put("subtitles", JSONArray().put("nope")) })
+        assertEquals(
+            "subtitles exceed 16 per item",
+            reason { put("subtitles", JSONArray(List(17) { "https://example.com/$it.vtt" })) },
+        )
+        assertEquals("progressWebhook is not available to websites", reason { put("progressWebhook", false) })
+        assertEquals("items must hold 1 to 50 items", LinkedPageCastCoordinator.itemsRejectionReason(JSONArray()))
+        assertEquals(
+            "item ids must be unique",
+            LinkedPageCastCoordinator.itemsRejectionReason(JSONArray().put(validItem()).put(validItem())),
+        )
+    }
+
+    @Test
+    fun `names the rule a rejected open message broke`() {
+        fun reason(change: JSONObject.() -> Unit): String? {
+            val message = validOpenMessage()
+            message.getJSONObject("payload").change()
+            return LinkedPageCastCoordinator.openRejectionReason(message)
+        }
+        assertEquals("startIndex is outside items", reason { put("startIndex", 5) })
+        assertEquals("preplay must be a boolean", reason { put("preplay", "yes") })
+        assertEquals(
+            LinkedPageCastCoordinator.PRIVATE_ORIGINS_RULE,
+            reason { put("privateNetworkOrigins", JSONArray().put(1)) },
+        )
+        assertNull(LinkedPageCastCoordinator.openRejectionReason(validOpenMessage()))
+    }
+
+    @Test
     fun `rejects sender webhook fields at request and payload boundaries`() {
         for (value in listOf(JSONObject.NULL, false, JSONObject().put("url", "https://callback.example"))) {
             val envelope = validOpenMessage().put("progressWebhook", value)
