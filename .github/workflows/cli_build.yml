@@ -18,6 +18,10 @@ on:
         description: 'Delete existing draft cli-v* release/tag and rebuild'
         type: boolean
         default: false
+      dry_run:
+        description: 'Build, sign and upload workflow artifacts only; never touch releases or tags'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -52,6 +56,12 @@ jobs:
           # github.event.inputs is empty on push; safe for non-dispatch events.
           if [ "$EVENT" = "workflow_dispatch" ] && [ "${{ github.event.inputs.force }}" = "true" ]; then
             FORCE=true
+          fi
+
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            echo "skipped=false" >> "$GITHUB_OUTPUT"
+            echo "🧪 dry run: building $VERSION without a release"
+            exit 0
           fi
 
           release_json=""
@@ -155,7 +165,7 @@ jobs:
             asset: playbridge-cli-windows-x86_64
             binary: playbridge.exe
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -169,6 +179,46 @@ jobs:
         env:
           RUSTFLAGS: ${{ matrix.target == 'x86_64-pc-windows-msvc' && '-C target-feature=+crt-static' || '' }}
         run: cargo build --release --locked -p playbridge-cast-cli --target ${{ matrix.target }}
+
+      # Developer ID signing + notarization, with the same secrets as the desktop
+      # build. Without them (forks) the binary stays unsigned.
+      - name: Sign and notarize macOS binary
+        if: contains(matrix.target, 'apple-darwin')
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$MACOS_CERT_P12_BASE64" ] || [ -z "$ASC_KEY_P8_BASE64" ]; then
+            echo "::warning::macOS signing secrets are not set; the macOS CLI is unsigned."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(uuidgen)
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          echo "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+          [ -n "$identity" ] || { echo "::error::No Developer ID Application identity in the certificate"; exit 1; }
+
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$ASC_KEY_PATH"
+          bash cli/scripts/sign_macos.sh "target/${{ matrix.target }}/release/${{ matrix.binary }}" "$identity"
+
+      - name: Remove signing keychain and API key
+        if: always() && contains(matrix.target, 'apple-darwin')
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/cert.p12"
 
       - name: Package CLI
         shell: bash
@@ -188,7 +238,7 @@ jobs:
   draft-release:
     name: create draft GitHub release
     needs: [validate, build]
-    if: needs.validate.outputs.skipped == 'false'
+    if: needs.validate.outputs.skipped == 'false' && github.event.inputs.dry_run != 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
