@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/status-alpha-orange" alt="Status: Alpha">
   <img src="https://img.shields.io/badge/license-MPL--2.0-blue" alt="License: MPL-2.0">
   <a href="https://discord.gg/4U6WPSdSa9"><img src="https://img.shields.io/badge/Discord-Join%20Chat-5865F2?logo=discord&logoColor=white" alt="Discord Community"></a>
-  <a href="https://ko-fi.com/playbridgeapp"><img src="https://img.shields.io/badge/Ko--fi-Support%20us-F16061?logo=ko-fi&logoColor=white" alt="Support me on Ko-fi"></a>
+  <a href="https://ko-fi.com/playbridgeapp"><img src="https://img.shields.io/badge/Ko--fi-Support%20us-F16061?logo=ko-fi&logoColor=white" alt="Support PlayBridge on Ko-fi"></a>
 </p>
 
 <p align="center">
@@ -19,18 +19,20 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/cast-flow.png" alt="Find content on your phone, play it on your TV" width="720">
+  <img src="docs/screenshots/cast-flow.png" alt="Find media on a phone and play it on a TV" width="720">
 </p>
 
-PlayBridge is an open-source casting suite: browse on your phone, play on the big screen. Find your content on your phone — in the built-in browser or your media library — and bridge it to **Android TV / Fire TV**, **Apple TV**, a **desktop receiver** (macOS, Windows, Linux), or any **DLNA-capable TV** with nothing installed on it. Local-network only, no account, no cloud.
+PlayBridge is an open-source casting suite. You find media on a phone, desktop computer, or web browser, and you play it on a larger screen.
+
+PlayBridge sends media from the built-in browser or local storage to **Android TV**, **Fire TV**, **Apple TV**, or **Desktop** (macOS, Windows, and Linux). PlayBridge also sends media to any **DLNA TV** without a receiver app. All traffic stays on your local network. PlayBridge does not use accounts or cloud servers.
 
 > [!WARNING]
-> **PlayBridge is in alpha.** It's under active early development — expect bugs, incomplete features, and breaking changes between releases. Feedback and issue reports are very welcome.
+> **PlayBridge is alpha software.** Expect bugs, incomplete features, and breaking changes between releases. You can send feedback and bug reports on GitHub or Discord.
 
 ## Table of Contents
 
-- [Installation & Store Listings](#installation--store-listings)
-- [How to Connect & Cast](#how-to-connect--cast)
+- [Installation and Store Listings](#installation-and-store-listings)
+- [How to Connect and Cast](#how-to-connect-and-cast)
 - [Screenshots](#screenshots)
 - [Features](#features)
 - [Sender Feature Matrix](#sender-feature-matrix)
@@ -45,64 +47,80 @@ PlayBridge is an open-source casting suite: browse on your phone, play on the bi
 - [Contact](#contact)
 
 <a id="installation"></a>
+<a id="installation--store-listings"></a>
 
-## Installation & Store Listings
+## Installation and Store Listings
 
 <a id="store-listings"></a>
 
 ### Official Store Listings
 
-The PlayBridge senders and extensions are available on official store registries:
+You can install PlayBridge senders, receivers, and browser extensions from these official stores:
 
 * **Android Phone (Sender)**:
   * <a href="https://play.google.com/store/apps/details?id=com.playbridge.sender"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get PlayBridge on Google Play" height="80"></a>
   * Or download the latest `phone` APK from [GitHub Releases](https://github.com/playbridgeapp/playbridge/releases).
-* **iPhone / iPad (Sender) — TestFlight beta**:
+* **iPhone and iPad (Sender, TestFlight beta)**:
   * <a href="https://testflight.apple.com/join/W4mM7jkd"><img src="https://img.shields.io/badge/Join_the_beta-TestFlight-0D96F6?style=for-the-badge&logo=apple&logoColor=white" alt="Join the iPhone beta on TestFlight" height="44"></a>
-* **Browser Extension (Sender — Firefox & Chrome)**:
+* **Browser Extension (Sender for Firefox and Chrome)**:
   * **Firefox Add-ons**: <a href="https://addons.mozilla.org/en-US/firefox/addon/playbridge-video-detector/"><img src="https://img.shields.io/badge/Firefox_Add--ons-FF7139?style=for-the-badge&logo=firefox-browser&logoColor=white" alt="Firefox Add-ons" height="44"></a>
   * **Chrome Web Store**: <a href="https://chromewebstore.google.com/detail/playbridge-video-detector/gofdcnocpnieoonficfnfccolcocoaim?hl=en"><img src="https://img.shields.io/badge/Chrome_Web_Store-4285F4?style=for-the-badge&logo=google-chrome&logoColor=white" alt="Chrome Web Store" height="44"></a>
-* **Android TV (Player) — Open Testing**:
+* **Android TV (Player, Open Testing)**:
   * <a href="https://play.google.com/store/apps/details?id=com.playbridge.player"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get PlayBridge for Android TV on Google Play" height="80"></a>
-* **Apple TV (Player) — TestFlight beta**:
+* **Apple TV (Player, TestFlight beta)**:
   * <a href="https://testflight.apple.com/join/WgjHrskB"><img src="https://img.shields.io/badge/Join_the_beta-TestFlight-0D96F6?style=for-the-badge&logo=apple&logoColor=white" alt="Join the Apple TV beta on TestFlight" height="44"></a>
 
-### Receiver & Manual Installation
+### Receiver and Manual Installation
 
-- **Android TV / Fire TV (receiver)**:
-  - Open the **Downloader** app on your TV and enter code `9557748` to install the TV Player directly, or
-  - download the latest `tv-player` APK from [GitHub Releases](https://github.com/playbridgeapp/playbridge/releases) and sideload it.
-  - *Note:* on first launch the TV app asks for "Display over other apps" — required for the receiver to come to the foreground when a cast arrives.
-  - Optional: the ad-blocked **TV Browser** APK (GeckoView + uBlock Origin) extends the player with web browsing (download from [TV Browser Releases](https://github.com/playbridgeapp/playbridge/releases)).
-- **Apple TV (receiver)**: install the TestFlight app on your Apple TV, then open the [TestFlight beta link](https://testflight.apple.com/join/WgjHrskB) on an iPhone, iPad or Mac signed in to the same Apple Account; the app then appears in TestFlight on the Apple TV. Or build and deploy from Xcode; see the [TV README](tv/).
-  - *Only have an Apple TV?* The public link can't be opened on the TV itself. Email [hello@playbridge.app](mailto:hello@playbridge.app) for an email invite: it comes with a code you enter under **Redeem** in TestFlight on the Apple TV.
-- **Desktop (receiver)**: download the build for your OS from [GitHub Releases](https://github.com/playbridgeapp/playbridge/releases) (`playbridge-desktop-windows-*.zip`, `-linux-*.tar.gz`, `-macos-*.zip`). Linux needs `libmpv2`; the macOS build is unsigned (right-click → Open on first launch).
-- **CLI (sender & receiver)**: on macOS or Linux, run `curl -fsSL https://playbridge.app/install.sh | sh`; on Windows PowerShell, run `irm https://playbridge.app/install.ps1 | iex`. Manual archives remain on [GitHub Releases](https://github.com/playbridgeapp/playbridge/releases).
-- **DLNA TVs**: nothing to install — the phone discovers renderers on your network automatically.
-- **Staying up to date**: the phone and TV apps can check for new releases and install updates from within the app, so sideloaded builds don't go stale.
+- **Android TV and Fire TV (receiver)**:
+  - Open the **Downloader** app on your TV. Enter code `9557748` to install the TV Player directly.
+  - Or download the latest `tv-player` APK from [GitHub Releases](https://github.com/playbridgeapp/playbridge/releases). Then sideload the APK on your TV.
+  - *Note:* On first launch, the TV app requests the "Display over other apps" permission. The receiver needs this permission to move to the foreground when a cast arrives.
+  - Optional: Download the **TV Browser** APK (GeckoView with uBlock Origin) from [TV Browser Releases](https://github.com/playbridgeapp/playbridge/releases). This APK adds an ad-blocked web browser to the TV Player.
+- **Apple TV (receiver)**:
+  - Install the TestFlight app on your Apple TV.
+  - Open the [TestFlight beta link](https://testflight.apple.com/join/WgjHrskB) on an iPhone, iPad, or Mac that uses the same Apple Account. The PlayBridge app then appears in TestFlight on your Apple TV.
+  - Or build and install the app from Xcode. See the [TV README](tv/).
+  - If you only have an Apple TV, you cannot open the public link on the TV. Send an email to [hello@playbridge.app](mailto:hello@playbridge.app) to request an invite. Then enter the invite code under **Redeem** in TestFlight on your Apple TV.
+- **Desktop (receiver and sender)**:
+  - Download the build for your OS from [GitHub Releases](https://github.com/playbridgeapp/playbridge/releases) (`playbridge-desktop-windows-*.zip`, `-linux-*.tar.gz`, or `-macos-*.zip`).
+  - On Linux, install `libmpv2` before you run the app.
+  - The macOS build does not have a code signature. On first launch, right-click the app and select **Open**.
+- **CLI (sender and receiver)**:
+  - On macOS or Linux, run `curl -fsSL https://playbridge.app/install.sh | sh`.
+  - On Windows PowerShell, run `irm https://playbridge.app/install.ps1 | iex`.
+  - You can also download manual archives from [GitHub Releases](https://github.com/playbridgeapp/playbridge/releases).
+- **DLNA TVs**:
+  - You do not need to install an app on a DLNA TV. The phone app finds DLNA renderers on your local network automatically.
+- **In-app updates**:
+  - The phone app and the Android TV app check for new releases. You can install updates inside each app so sideloaded builds stay current.
 
-## How to connect & cast
+<a id="how-to-connect--cast"></a>
 
-PlayBridge provides multiple ways to discover receivers and cast media — using your phone, browser extension, Desktop app, or command-line CLI.
+## How to Connect and Cast
 
-### 1. Connect on the same Wi-Fi
+You can find receivers and cast media from a phone, a browser extension, the Desktop app, or the CLI.
 
-Ensure your sender device (Phone, Desktop app, Browser Extension, or Rust CLI) and target receiver (Android TV, Apple TV, Desktop app, or DLNA Smart TV) are connected to the **same local Wi-Fi network**.
+### 1. Connect to the Same Wi-Fi Network
 
-### 2. Discover & Pair Receivers
+Connect your sender device and your target receiver to the **same local Wi-Fi network**.
 
-- **Automatic Discovery**: Open PlayBridge on your phone or Desktop app. Tap the **device chip** to see automatically discovered receivers on your network (via mDNS & UPnP).
-- **Manual IP Connect**: If a receiver isn't listed automatically, enter the receiver's IP address (displayed on its home screen).
-- **Secure 6-Digit Pairing**: On your first connection to a PlayBridge receiver (Android TV, Apple TV, Desktop), a **6-digit pairing PIN** appears on the receiver screen. Enter it on your sender to establish a secure, encrypted connection (`wss://`). Paired devices auto-reconnect on future sessions.
-- **DLNA / UPnP Smart TVs**: Discovered automatically on your local network without requiring a pairing PIN.
+Senders include the Phone app, the Desktop app, the Browser Extension, and the Rust CLI. Receivers include Android TV, Apple TV, the Desktop app, and DLNA Smart TVs.
 
-### 3. Choose your Sender
+### 2. Find and Pair a Receiver
 
-- 📱 **Android Phone App**: Browse video sites in the built-in ad-blocked browser, load IPTV playlists, or stream local phone files.
-- 📱 **iPhone / iPad App**: Browse video sites in the built-in ad-blocked browser, load your own M3U playlists, or cast local phone files.
-- 🖥️ **Desktop App (Receiver & Sender)**: Plays incoming casts from phone and extension senders. Also acts as a sender to cast local video files (with drag-and-drop) or stream URLs to TVs.
-- 🧩 **Browser Extension (Firefox & Chrome)**: Detects streams in active browser tabs and casts them to your TV via the Desktop app.
-- 💻 **Rust CLI (`playbridge`)**: Use a full-screen terminal dashboard to discover receivers, cast local files or URLs, host a browser receiver, or receive casts through `mpv`:
+- **Automatic discovery**: Open PlayBridge on your phone or Desktop app. Tap the **device chip** to see receivers on your network (via mDNS and UPnP).
+- **Manual IP connection**: If a receiver does not appear in the list, enter the IP address of the receiver. The receiver shows this IP address on its home screen.
+- **Secure 6-digit pairing**: On your first connection to a PlayBridge receiver, the receiver shows a **6-digit pairing PIN**. Enter this PIN on your sender to start an encrypted `wss://` connection. Paired devices reconnect automatically in future sessions.
+- **DLNA and UPnP Smart TVs**: PlayBridge finds DLNA and UPnP renderers on your local network automatically. These TVs do not need a pairing PIN.
+
+### 3. Choose a Sender
+
+- 📱 **Android Phone App**: Use the built-in browser with an ad blocker to open video websites. You can also load IPTV playlists or cast local phone files.
+- 📱 **iPhone and iPad App**: Use the built-in browser with an ad blocker to open video websites. You can also load M3U playlists or cast local files.
+- 🖥️ **Desktop App (Receiver and Sender)**: Play incoming casts from phone senders and the browser extension. You can also cast local video files (with drag-and-drop) or stream URLs to TVs.
+- 🧩 **Browser Extension (Firefox and Chrome)**: Detect streams in active browser tabs. Send those streams to your TV through the Desktop app.
+- 💻 **Rust CLI (`playbridge`)**: Use the terminal dashboard to find receivers and cast local files or URLs. You can also host a browser receiver or receive casts with `mpv`:
   ```bash
   playbridge                         # Open the dashboard
   playbridge discover                # Open dashboard discovery
@@ -113,13 +131,13 @@ Ensure your sender device (Phone, Desktop app, Browser Extension, or Rust CLI) a
 
 ## Screenshots
 
-**Browse & cast from your phone**
+**Browse and cast from a phone**
 
 | Console hub | Built-in browser |
 |:---:|:---:|
-| <img src="docs/screenshots/phone-hub.jpg" alt="Console hub — connected to the TV" width="170"> | <img src="docs/screenshots/phone-browser.jpg" alt="Built-in browser with cast" width="170"> |
+| <img src="docs/screenshots/phone-hub.jpg" alt="Console hub connected to the TV" width="170"> | <img src="docs/screenshots/phone-browser.jpg" alt="Built-in browser with cast" width="170"> |
 
-**Your phone is the remote**
+**Use a phone as the remote**
 
 | Context-aware remote | Touchpad remote | D-Pad remote | Keyboard remote |
 |:---:|:---:|:---:|:---:|
@@ -127,7 +145,7 @@ Ensure your sender device (Phone, Desktop app, Browser Extension, or Rust CLI) a
 
 **Android TV receiver**
 
-| Pairing screen | Player & details | Settings |
+| Pairing screen | Player and details | Settings |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/tv-pairing.png" alt="Android TV pairing screen" width="230"> | <img src="docs/screenshots/tv-preplay.jpg" alt="Android TV player and details" width="230"> | <img src="docs/screenshots/tv-settings.png" alt="Android TV settings screen" width="230"> |
 
@@ -137,7 +155,7 @@ Ensure your sender device (Phone, Desktop app, Browser Extension, or Rust CLI) a
 
 **Apple TV receiver**
 
-| Pairing screen | Player & details | Settings |
+| Pairing screen | Player and details | Settings |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/apple-tv-pairing.jpg" alt="Apple TV pairing screen" width="230"> | <img src="docs/screenshots/apple-tv-preplay.jpg" alt="Apple TV player and details" width="230"> | <img src="docs/screenshots/apple-tv-settings.jpg" alt="Apple TV settings screen" width="230"> |
 
@@ -147,7 +165,7 @@ Ensure your sender device (Phone, Desktop app, Browser Extension, or Rust CLI) a
 
 **Desktop receiver**
 
-| Pairing screen | Player & details | Settings |
+| Pairing screen | Player and details | Settings |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/desktop-pairing.jpg" alt="Desktop pairing screen" width="230"> | <img src="docs/screenshots/desktop-preplay.jpg" alt="Desktop player and details" width="230"> | <img src="docs/screenshots/desktop-settings.jpg" alt="Desktop settings screen" width="230"> |
 
@@ -157,115 +175,109 @@ Ensure your sender device (Phone, Desktop app, Browser Extension, or Rust CLI) a
 
 **Browser extension**
 
-| Connected | Streams detected | Subtitles detected | Open URL options |
+| Connected | Detected streams | Detected subtitles | Open URL options |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/ext-connected.jpg" alt="Extension connected" width="170"> | <img src="docs/screenshots/ext-video-streams.jpg" alt="Video streams detected" width="170"> | <img src="docs/screenshots/ext-subtitles.jpg" alt="Subtitles detected" width="170"> | <img src="docs/screenshots/ext-open-url.jpg" alt="Open URL options" width="170"> |
+| <img src="docs/screenshots/ext-connected.jpg" alt="Extension connected" width="170"> | <img src="docs/screenshots/ext-video-streams.jpg" alt="Detected video streams" width="170"> | <img src="docs/screenshots/ext-subtitles.jpg" alt="Detected subtitles" width="170"> | <img src="docs/screenshots/ext-open-url.jpg" alt="Open URL options" width="170"> |
 
 ## Features
 
-- **Browse & detect**: a full phone browser (GeckoView, with built-in ad-blocking) that detects videos on the page — direct files, HLS, DASH, and MSE/blob players — and casts them with one tap.
-- **Cast anywhere**: native receivers for Android TV / Fire TV, Apple TV, and desktop — or cast to any DLNA/UPnP renderer without installing anything on it.
-- **Playlists**: queue detected browser media and local phone files for playback on a receiver.
-- **Phone as remote**: touchpad, D-pad, keyboard, and transport controls, context-aware for the browser and player.
-- **Local files & IPTV**: cast videos from your phone's storage to any receiver, and load M3U/IPTV playlists.
-- **Downloads**: save streams to your phone with a WorkManager-backed queue, on-the-fly HLS→MP4 transmuxing, and publishing to your gallery.
-- **Dual player engines**: ExoPlayer and MPV on the TV, with automatic fallback when a stream misbehaves.
-- **Secure pairing**: connections are verified with a short 6-digit code and encrypted over `wss://` with certificate pinning.
-- **Private by design**: everything stays on your local network — no account, no cloud, MPL-2.0.
+- **Built-in browser and detection**: The Android phone app includes a GeckoView browser with an ad blocker. It detects direct files, HLS, DASH, and MSE or blob players and casts them with one tap.
+- **Multi-platform receivers**: PlayBridge provides native receivers for Android TV, Fire TV, Apple TV, and desktop computers. You can also cast to any DLNA or UPnP renderer without a receiver app.
+- **Playlists**: Queue detected browser media and local phone files to play on a receiver.
+- **Phone remote**: Control the receiver with a touchpad, a D-pad, a keyboard, and playback buttons. The remote adapts to the active browser or player screen.
+- **Local files and IPTV**: Cast video files from phone storage to any receiver. Load M3U and IPTV playlists.
+- **Downloads**: Save streams to your phone with a WorkManager queue. PlayBridge transmuxes HLS to MP4 during download and saves the video to your gallery.
+- **Dual player engines**: The Android TV receiver uses ExoPlayer and MPV. It switches engines automatically when a stream fails.
+- **Secure pairing**: PlayBridge pairs devices with a 6-digit code. It encrypts connections over `wss://` with certificate pinning.
+- **Local-network privacy**: All traffic stays on your local network. PlayBridge uses no accounts, no cloud servers, and the MPL-2.0 license.
 
-## Sender feature matrix
+## Sender Feature Matrix
 
-| Feature | Android phone | iPhone / iPad | Desktop app | Browser extension |
+| Feature | Android phone | iPhone and iPad | Desktop app | Browser extension |
 |---|---|---|---|---|
 | Supported platforms | Android | iOS, iPadOS | macOS, Windows, Linux | Firefox and Chromium browsers |
-| Receiver targets | PlayBridge receivers and DLNA / UPnP renderers | PlayBridge receivers | PlayBridge receivers | Receiver selected in Desktop, or Desktop itself |
-| Secure receiver pairing | ✓ | ✓ | ✓ | Handled by Desktop |
-| Built-in browser and stream detection | GeckoView; direct files, HLS, DASH, and MSE / blob players | WKWebView; direct files, HLS, and DASH | Via the browser extension | Detects direct files, HLS, DASH, and MSE-backed players in browser tabs |
-| Stream quality selection | ✓ | ✓ | Via the browser extension | HLS quality selection |
-| Subtitle detection and attachment | ✓ | ✓ | — | Detection only; attachment is not relayed to Desktop yet |
-| Local file casting | ✓ | ✓ | ✓, including drag-and-drop and multi-file playlists | — |
-| IPTV and custom collections | ✓ | ✓ | — | — |
-| Downloads | ✓ | — | — | — |
-| Ad blocking | uBlock Origin | WebKit content blocker with EasyList and custom rules | — | — |
-| Queue support | ✓, including website and local-file playlists | ✓ | Multi-file playlists | Single detected item |
-| Remote controls | Full remote: transport, seek, volume, D-pad, touchpad, keyboard, and track selection | Transport, seek, D-pad, touchpad, and track selection | Transport, seek, and playlist navigation | Use Desktop or a phone remote |
-| Play on the sender device | ✓, native phone player | ✓, native phone player | ✓ | Plays through Desktop when no receiver is selected |
+| Receiver targets | PlayBridge receivers, DLNA renderers, and UPnP renderers | PlayBridge receivers | PlayBridge receivers | Receiver selected in Desktop, or Desktop itself |
+| Secure receiver pairing | ✓ | ✓ | ✓ | Desktop handles pairing |
+| Built-in browser and stream detection | GeckoView. Detects direct files, HLS, DASH, and MSE or blob players. | WKWebView. Detects direct files, HLS, and DASH. | Through the browser extension | Detects direct files, HLS, DASH, and MSE players in browser tabs. |
+| Stream quality selection | ✓ | ✓ | Through the browser extension | HLS quality selection |
+| Subtitle detection and attachment | ✓ | ✓ | No | Detects subtitles only. Does not send attached subtitles to Desktop yet. |
+| Local file casting | ✓ | ✓ | ✓. Supports drag-and-drop and multi-file playlists. | No |
+| IPTV and custom collections | ✓ | ✓ | No | No |
+| Downloads | ✓ | No | No | No |
+| Ad blocking | uBlock Origin | WebKit content blocker with EasyList and custom rules | No | No |
+| Queue support | ✓. Supports website and local-file playlists. | ✓ | Multi-file playlists | Single detected item |
+| Remote controls | Transport, seek, volume, D-pad, touchpad, keyboard, and track selection | Transport, seek, D-pad, touchpad, and track selection | Transport, seek, and playlist navigation | Use Desktop or a phone remote |
+| Local playback on the sender | ✓. Uses the native phone player. | ✓. Uses the native phone player. | ✓ | Plays in Desktop when no receiver is active |
 | Companion app required | No | No | No | PlayBridge Desktop |
 
-Browser detection depends on what each browser exposes. Protected streams may require captured request headers, and some MSE / blob players cannot be replayed outside their original page.
+Stream detection depends on the data that each browser exposes. Some protected streams need captured request headers. Some MSE or blob players play only inside their original web page.
 
-## Receiver feature matrix
+## Receiver Feature Matrix
 
-| Feature | Android TV / Fire TV | Apple TV | Desktop | DLNA / UPnP TV |
+| Feature | Android TV and Fire TV | Apple TV | Desktop | DLNA and UPnP TV |
 |---|---|---|---|---|
 | Supported platforms | Android TV, Fire TV | tvOS | macOS, Windows, Linux | Compatible smart TVs and renderers |
 | Receiver installation | PlayBridge TV app | PlayBridge TV app ([TestFlight](https://testflight.apple.com/join/WgjHrskB)) | PlayBridge Desktop app | None |
-| Playback engines | Media3 / ExoPlayer + MPV | AVPlayer + MPV | MPV | TV's built-in player |
-| Direct streams, HLS, DASH, and local files | ✓ | ✓ | ✓ | Renderer-dependent; the phone proxies local files and header-protected HLS |
-| Verified, encrypted pairing | ✓ | ✓ | ✓ | N/A — standard local-network DLNA |
-| Phone playback controls | Full controls, including seek, volume, and track selection | Transport, seek, and track selection | Full controls, including seek, system volume, and track selection | Play, pause, stop, and seek; no volume or track selection |
-| Episode queue and auto-advance | ✓ | ✓ | ✓ | Phone-managed; the phone must remain active |
-| Resume and watch-progress tracking | ✓ | ✓ | ✓ | ✓, when the renderer reports usable playback status |
-| External subtitles and audio/subtitle selection | ✓ | ✓ | ✓ | Not exposed through PlayBridge |
-| Receiver history and bookmarks | ✓ | ✓ | ✓ | No receiver UI; progress remains on the phone |
-| Web playback on the receiver | Optional GeckoView plugin or system WebView | — | Browser-extension bridge | — |
-| In-app updates | ✓ | — | ✓ | N/A |
+| Playback engines | Media3, ExoPlayer, and MPV | AVPlayer and MPV | MPV | Built-in TV player |
+| Direct streams, HLS, DASH, and local files | ✓ | ✓ | ✓ | Depends on the renderer. The phone proxies local files and header-protected HLS. |
+| Secure, encrypted pairing | ✓ | ✓ | ✓ | Not applicable. Uses standard local-network DLNA. |
+| Phone playback controls | Transport, seek, volume, and track selection | Transport, seek, and track selection | Transport, seek, system volume, and track selection | Play, pause, stop, and seek. No volume or track selection. |
+| Episode queue and auto-advance | ✓ | ✓ | ✓ | The phone manages the queue. The phone must stay active. |
+| Resume and watch-progress tracking | ✓ | ✓ | ✓ | ✓. Works when the renderer reports usable playback status. |
+| External subtitles and audio or subtitle selection | ✓ | ✓ | ✓ | Not supported through PlayBridge |
+| Receiver history and bookmarks | ✓ | ✓ | ✓ | No receiver UI. Progress stays on the phone. |
+| Web playback on the receiver | Optional GeckoView plugin or system WebView | No | Browser-extension bridge | No |
+| In-app updates | ✓ | No | ✓ | Not applicable |
 
-Media and codec support ultimately depends on the selected playback engine, operating system, and device hardware. DLNA behavior varies the most between TV manufacturers and models.
+Media and codec support depends on the playback engine, the operating system, and the device hardware. DLNA behavior varies between TV manufacturers and models.
 
 ## Components
 
-PlayBridge is a monorepo; each component has its own documentation:
+PlayBridge uses one repository for all projects. Each component has its own documentation:
 
-1. **[Phone App](mobile/)** (`mobile/`) — The sender: browser, local files, video detection, remote. [Changelog](mobile/android/CHANGELOG.md)
-2. **[TV Apps](tv/)** (`tv/`) — Receivers for Android TV (player + browser APKs) and Apple TV. [Changelog](tv/android/CHANGELOG.md) · [tvOS changelog](tv/apple/CHANGELOG.md)
-3. **[Desktop App](desktop/)** (`desktop/`) — A Flutter desktop receiver that plays casts via libmpv. [Changelog](desktop/CHANGELOG.md)
-4. **[Browser Extension](extension/)** (`extension/`) — A Firefox and Chromium extension that casts media from desktop browser tabs.
-5. **[Rust Cast](cast/)** (`cast/core/`, `cast/receiver/`, `cast/ffi/`) — Portable discovery/casting core, secure reusable receiver runtime, and UniFFI/C/JNI/Dart bindings.
-6. **[Rust Stream Proxy](stream-proxy-rust/)** (`stream-proxy-rust/`) — High-performance Rust streaming proxy and MediaFlow AES-256 encryption.
-7. **[Rust CLI](cli/)** (`cli/`) — Command-line client binary (`playbridge`) for Rust Core.
-8. **[Shared Module](shared/)** (`shared/`) — Shared Kotlin module currently targeting Android only (configured via Kotlin Multiplatform plugin), shared by the phone and TV builds; player engines and protocol bindings.
-9. **[Protocol](protocol/)** (`protocol/`) — AsyncAPI WSS contract, detailed connection flow, and retained protobuf bindings.
+1. **[Phone App](mobile/)** (`mobile/`): Sender app with a built-in browser, local files, video detection, and remote controls. [Changelog](mobile/android/CHANGELOG.md)
+2. **[TV Apps](tv/)** (`tv/`): Receivers for Android TV (player and browser APKs) and Apple TV. [Changelog](tv/android/CHANGELOG.md) · [tvOS changelog](tv/apple/CHANGELOG.md)
+3. **[Desktop App](desktop/)** (`desktop/`): Flutter desktop receiver and sender that plays casts with libmpv. [Changelog](desktop/CHANGELOG.md)
+4. **[Browser Extension](extension/)** (`extension/`): Firefox and Chromium extension that casts media from desktop browser tabs.
+5. **[Rust Cast](cast/)** (`cast/core/`, `cast/receiver/`, `cast/ffi/`): Portable discovery and casting core, secure receiver runtime, and UniFFI, C, JNI, and Dart bindings.
+6. **[Rust Stream Proxy](stream-proxy-rust/)** (`stream-proxy-rust/`): High-performance Rust stream proxy with MediaFlow AES-256 encryption.
+7. **[Rust CLI](cli/)** (`cli/`): Command-line client (`playbridge`) for Rust Core.
+8. **[Shared Module](shared/)** (`shared/`): Shared Kotlin module for the phone and TV Android builds. It uses the Kotlin Multiplatform plugin for player engines and protocol bindings.
+9. **[Protocol](protocol/)** (`protocol/`): AsyncAPI WSS contract, connection flow documentation, and protobuf bindings.
 
 ## Documentation
 
-Comprehensive project documentation is available:
+Read these documents for project details:
+
 - **[Design System](DESIGN.md)**: Visual language, color tokens, typography, and component specifications.
-- **[Contributing](CONTRIBUTING.md)**: Setup instructions and contribution guidelines.
-- **[Security Policy](SECURITY.md)**: Security considerations and vulnerability reporting.
-- **[WSS Protocol Flow](protocol/docs/WSS_FLOW.md)**: Discovery, TLS pinning, SAS pairing, authentication, commands, status events, and compatibility rules. See also the machine-readable [AsyncAPI contract](protocol/asyncapi.yaml).
-- **[Feature Gap Matrix](docs/FEATURE_GAPS.md)**: Code-backed sender/receiver parity (shipped / partial / stub / absent). Product matrices above stay marketing-facing.
+- **[Contributing](CONTRIBUTING.md)**: Setup instructions and contribution rules.
+- **[Security Policy](SECURITY.md)**: Security rules and vulnerability reporting.
+- **[WSS Protocol Flow](protocol/docs/WSS_FLOW.md)**: Discovery, TLS pinning, SAS pairing, authentication, commands, status events, and compatibility rules. See also the [AsyncAPI contract](protocol/asyncapi.yaml).
+- **[Feature Gap Matrix](docs/FEATURE_GAPS.md)**: Code-backed parity matrix for senders and receivers (shipped, partial, stub, or absent). The tables above summarize user features.
 
-### Cast demo page
+### Cast Demo Page
 
-Sites can cast directly via `window.playbridge.cast()` or open a page-lifetime,
-website-managed lazy queue via `window.playbridge.linkCast()`. Linked sessions can replace,
-append, and jump within the TV playlist and answer bounded `needitems` events; playback controls
-remain in the PlayBridge Remote. The user approves each exact website origin and can revoke that
-permission under **Settings → Browser → Website casting permissions**.
-Websites that intentionally reference LAN media servers declare up to 16 exact
-`privateNetworkOrigins` (scheme, host, and port; no wildcards or subnets). PlayBridge asks for
-separate website-to-media-origin grants, keeps webpage headers on each resource's exact origin,
-and revalidates manifest children and redirects on native receivers. Private-origin grants can be
-reset without removing the site's basic casting permission. The unified `play()` API also supports
-phone-local playback and selected external destinations, subject to their capabilities; see
-[Bridged Apps](docs/bridged-apps.md#unified-playback-destinations).
+Websites can cast directly with `window.playbridge.cast()`. Websites can also open a lazy queue with `window.playbridge.linkCast()`. The website manages that queue while the page stays open. A linked session can replace items, append items, jump inside the TV playlist, and answer bounded `needitems` events. Playback controls stay in the PlayBridge Remote. The user approves each exact website origin and can remove that permission under **Settings → Browser → Website casting permissions**.
 
-A live demo that exercises direct payloads, linked lazy queueing, and browser detection is hosted at
-**[playbridge.app/cast-demo](https://playbridge.app/cast-demo/)** — open it in the PlayBridge
-phone browser. Source: [`web/site/static/cast-demo/`](web/site/static/cast-demo/index.html).
+Websites that reference LAN media servers declare up to 16 exact `privateNetworkOrigins`. Each entry specifies a scheme, a host, and a port with no wildcards or subnets. PlayBridge asks for separate grants between the website and each media origin. PlayBridge keeps webpage headers on the exact origin of each resource. Native receivers also check manifest children and redirects again. When you reset private-origin grants, PlayBridge keeps the basic casting permission for that website.
+
+The unified `play()` API also supports local playback on the phone and external destinations, based on their capabilities. See [Bridged Apps](docs/bridged-apps.md#unified-playback-destinations).
+
+Open **[playbridge.app/cast-demo](https://playbridge.app/cast-demo/)** in the PlayBridge phone browser to test direct payloads, linked lazy queues, and browser detection. The demo source is in [`web/site/static/cast-demo/`](web/site/static/cast-demo/index.html).
 
 ## Build Instructions
 
 ### Prerequisites
 
-- **Android apps**: Android Studio, JDK 17+ (the phone Gradle toolchain resolves JDK 21), Android SDK 37
-- **Desktop**: Flutter SDK (Dart `^3.6`) and libmpv
-- **Apple TV**: Xcode; dependencies resolve through Swift Package Manager (see [tv/](tv/))
-- **Browser Extension**: Node.js and `pnpm`
-- **Rust Core & Proxy**: Rust 1.91+ (`cargo`; required by current workspace `Cargo.lock`)
+- **Android apps**: Android Studio, JDK 17 or newer (the Gradle toolchain for the phone uses JDK 21), and Android SDK 37.
+- **Desktop**: Flutter SDK (Dart `^3.6`) and `libmpv`.
+- **Apple TV**: Xcode. Swift Package Manager resolves the dependencies. See [tv/](tv/).
+- **Browser Extension**: Node.js and `pnpm`.
+- **Rust Core and Proxy**: Rust 1.91 or newer (`cargo`). The current workspace `Cargo.lock` needs this version.
 
 ### Building
+
+Run these commands from the repository root:
 
 ```bash
 # Phone app
@@ -287,54 +299,45 @@ cargo test --workspace
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup and guidelines.
+PlayBridge welcomes contributions. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions and contribution rules.
 
 ## AI Policy
 
-Building a casting suite from scratch across phones, TVs, desktops, and browsers is a large engineering effort. PlayBridge uses AI-assisted tools to help deliver and maintain that cross-platform scope while keeping the project open source and free.
+PlayBridge targets phones, TVs, desktop computers, and browsers. The project uses AI tools to build and maintain this cross-platform scope while PlayBridge stays open source and free.
 
-AI is a development aid, not a substitute for engineering judgment. All contributions—AI-assisted or otherwise—must meet the same standards:
+AI is a development tool, not a replacement for engineering judgment. All contributions must meet the same standards, with or without AI tools:
 
-- **Ownership**: Understand, test, and take responsibility for every change you submit.
-- **Reviewability**: Keep changes focused, readable, and reviewable.
-- **Maintainability**: Do not submit generated code you cannot explain or maintain.
-- **Quality**: Meet the project's security, compatibility, and testing requirements.
+- **Ownership**: Understand, test, and take responsibility for every change that you submit.
+- **Reviewability**: Keep each change focused, clear, and easy to review.
+- **Maintainability**: Do not submit generated code that you cannot explain or maintain.
+- **Quality**: Meet all security, compatibility, and test requirements of the project.
 
 ## Acknowledgments
 
-PlayBridge was inspired by — and learned from — these excellent open-source projects. Huge thanks to their authors and communities:
+PlayBridge drew design ideas and lessons from these open-source projects. We thank their authors and communities:
 
 - **[Swiftfin](https://github.com/jellyfin/Swiftfin)** and **[Streamyfin](https://github.com/streamyfin/streamyfin)**
-- **[VLC for iOS/tvOS](https://github.com/videolan/vlc-ios)**
+- **[VLC for iOS and tvOS](https://github.com/videolan/vlc-ios)**
 - **[mpvEx](https://github.com/marlboro-advance/mpvEx)**, **[mpvNova](https://github.com/Laskco/mpvNova)**, and **[Player](https://github.com/moneytoo/Player)**
 
-All trademarks and copyrights belong to their respective owners.
+All trademarks and copyrights belong to their owners.
 
 ## License
 
-PlayBridge's own code is licensed under the **Mozilla Public License 2.0 (MPL-2.0)**.
-See [LICENSE](LICENSE). Third-party components keep their own licences; see
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for notices and distribution obligations.
+PlayBridge uses the **Mozilla Public License 2.0 (MPL-2.0)** for its own source code. See [LICENSE](LICENSE). Third-party components keep their own licenses. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for notices and distribution rules.
 
-This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
-If a copy of the MPL was not distributed with this file, You can obtain one at
-https://mozilla.org/MPL/2.0/.
+> This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+> If a copy of the MPL was not distributed with this file, You can obtain one at
+> https://mozilla.org/MPL/2.0/.
 
-The Android TV player APK bundles GPL-3.0 components (mpv-android and nextlib), so
-that distributed APK as a whole is subject to GPL-3.0 terms. This does not change
-the MPL-2.0 licence of PlayBridge's own source. The TV browser bundles uBlock
-Origin (GPL-3.0) as a separate component with its own notices and source obligations.
-Other native media builds also require release-specific licence verification.
+The player APK for Android TV includes GPL-3.0 components (`mpv-android` and `nextlib`). Because of these components, GPL-3.0 terms apply to that distributed APK as a whole. This does not change the MPL-2.0 license of the PlayBridge source code. The TV browser includes uBlock Origin (GPL-3.0) as a separate component with its own notices and source rules. Other native media builds also need license checks for each release.
 
-The PlayBridge name and logos identify the official apps; see
-[TRADEMARKS.md](TRADEMARKS.md) for the fork and redistribution policy.
-Contributors must read and sign [CLA.md](CLA.md); see [CONTRIBUTING.md](CONTRIBUTING.md).
-[docs/licensing.md](docs/licensing.md) explains why PlayBridge uses MPL-2.0 and a CLA.
+The PlayBridge name and logos identify the official apps. See [TRADEMARKS.md](TRADEMARKS.md) for the fork and redistribution policy. Contributors must read and sign [CLA.md](CLA.md). See [CONTRIBUTING.md](CONTRIBUTING.md) for details. Read [docs/licensing.md](docs/licensing.md) to see why PlayBridge uses MPL-2.0 and a CLA.
 
 ## Contact
 
-For questions, feedback, or support, please reach out to us at [hello@playbridge.app](mailto:hello@playbridge.app).
+For questions, feedback, or support, send an email to [hello@playbridge.app](mailto:hello@playbridge.app).
 
-If you'd like to support development, you can [buy us a coffee on Ko-fi (kofi)](https://ko-fi.com/playbridgeapp).
+To support development, [donate on Ko-fi](https://ko-fi.com/playbridgeapp).
 
-For security-related issues, please refer to our [Security Policy](SECURITY.md).
+For security issues, read the [Security Policy](SECURITY.md).
