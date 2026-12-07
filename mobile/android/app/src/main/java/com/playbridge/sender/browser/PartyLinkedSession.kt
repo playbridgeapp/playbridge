@@ -738,7 +738,8 @@ internal class LinkedSessionEngine(
 
     fun accept(bridgeRequestId: String) = result(bridgeRequestId, true)
 
-    fun reject(bridgeRequestId: String, error: String) = result(bridgeRequestId, false, error)
+    fun reject(bridgeRequestId: String, error: String, message: String? = null) =
+        result(bridgeRequestId, false, error, message)
 
     fun supersedeIfActive() {
         active?.let { finishSession(it, "superseded") }
@@ -753,7 +754,7 @@ internal class LinkedSessionEngine(
             operationMutex.withLock {
                 if (isOpenCancelled(request.bridgeRequestId)) return@withLock
                 if (request.items.distinctBy { it.id }.size != request.items.size) {
-                    result(request.bridgeRequestId, false, "invalid_request")
+                    result(request.bridgeRequestId, false, "invalid_request", "item ids must be unique")
                     return@withLock
                 }
                 sink.prepareOpen(request)?.let { failure ->
@@ -847,7 +848,7 @@ internal class LinkedSessionEngine(
                     return@withLock
                 }
                 if (message.toString().toByteArray().size > LinkedPageCastCoordinator.MAX_REQUEST_BYTES) {
-                    result(bridgeRequestId, false, "resource_limit")
+                    result(bridgeRequestId, false, "resource_limit", "request exceeds 64 KiB")
                     return@withLock
                 }
                 session.lastPageActivityAtMillis = clock()
@@ -874,12 +875,13 @@ internal class LinkedSessionEngine(
             startIndex !in items.indices ||
             items.distinctBy { it.id }.size != items.size
         ) {
-            result(bridgeRequestId, false, "invalid_request")
+            val reason = LinkedPageCastCoordinator.itemsRejectionReason(payload?.optJSONArray("items"))
+            result(bridgeRequestId, false, "invalid_request", reason ?: "startIndex is outside items")
             return
         }
         val metadata = payload?.optJSONObject("metadata")?.let {
             if (it.toString().toByteArray().size > LinkedPageCastCoordinator.MAX_METADATA_BYTES) {
-                result(bridgeRequestId, false, "resource_limit")
+                result(bridgeRequestId, false, "resource_limit", "metadata exceeds 16 KiB")
                 return
             }
             com.playbridge.shared.protocol.decodeVisualMetadataJson(it.toString())
@@ -889,7 +891,7 @@ internal class LinkedSessionEngine(
             false
         } else {
             preplayValue as? Boolean ?: run {
-                result(bridgeRequestId, false, "invalid_request")
+                result(bridgeRequestId, false, "invalid_request", "preplay must be a boolean")
                 return
             }
         }
@@ -898,7 +900,7 @@ internal class LinkedSessionEngine(
             false
         } else {
             skipPreplayValue as? Boolean ?: run {
-                result(bridgeRequestId, false, "invalid_request")
+                result(bridgeRequestId, false, "invalid_request", "skipPreplay must be a boolean")
                 return
             }
         }
@@ -927,11 +929,12 @@ internal class LinkedSessionEngine(
             items.distinctBy { it.id }.size != items.size ||
             items.any { it.id in knownIds }
         ) {
-            result(bridgeRequestId, false, "invalid_request")
+            val reason = LinkedPageCastCoordinator.itemsRejectionReason(payload?.optJSONArray("items"))
+            result(bridgeRequestId, false, "invalid_request", reason ?: "item id is already in the session")
             return
         }
         if (knownIds.size + items.size > LinkedPageCastCoordinator.MAX_SESSION_ITEMS) {
-            result(bridgeRequestId, false, "resource_limit")
+            result(bridgeRequestId, false, "resource_limit", "session exceeds 200 items")
             return
         }
         when (val outcome = session.sink.append(items)) {
@@ -966,7 +969,7 @@ internal class LinkedSessionEngine(
         val endOfList = acceptedPayload.optBoolean("endOfList", false)
         val array = acceptedPayload.optJSONArray("items") ?: JSONArray()
         if (array.length() == 0 && !endOfList) {
-            result(bridgeRequestId, false, "invalid_request")
+            result(bridgeRequestId, false, "invalid_request", "items may be empty only with endOfList")
             return
         }
         if (array.length() == 0) {
@@ -983,11 +986,14 @@ internal class LinkedSessionEngine(
             items.distinctBy { it.id }.size != items.size ||
             items.any { it.id in knownIds }
         ) {
-            result(bridgeRequestId, false, "invalid_request")
+            val reason = LinkedPageCastCoordinator.itemsRejectionReason(array)
+                ?: if (items != null && items.size > acceptedPending.count) "more items than requested"
+                else "item id is already in the session"
+            result(bridgeRequestId, false, "invalid_request", reason)
             return
         }
         if (knownIds.size + items.size > LinkedPageCastCoordinator.MAX_SESSION_ITEMS) {
-            result(bridgeRequestId, false, "resource_limit")
+            result(bridgeRequestId, false, "resource_limit", "session exceeds 200 items")
             return
         }
         when (val outcome = session.sink.supply(items, endOfList)) {
@@ -1168,13 +1174,16 @@ internal class LinkedSessionEngine(
         event(session, "ended", JSONObject().put("reason", reason))
     }
 
-    private fun result(bridgeRequestId: String, ok: Boolean, error: String? = null) {
+    private fun result(bridgeRequestId: String, ok: Boolean, error: String? = null, message: String? = null) {
         postLinkedMessage(
             JSONObject()
                 .put("type", "linked_result")
                 .put("bridgeRequestId", bridgeRequestId)
                 .put("ok", ok)
-                .apply { if (error != null) put("error", error) },
+                .apply {
+                    if (error != null) put("error", error)
+                    if (message != null) put("message", message)
+                },
         )
     }
 

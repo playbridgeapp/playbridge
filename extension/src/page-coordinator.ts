@@ -24,6 +24,7 @@ import {
   normalizeLinkedAppendPayload,
   normalizeLinkedJumpPayload,
   normalizeLinkedSupplyPayload,
+  pageCastRejectionReason,
   pageCastHasSenderOnlyFields,
   pageCastRequestWithinLimit,
 } from "./core/page-cast";
@@ -612,7 +613,11 @@ export class PageCoordinator {
       const destinationId = payloadObj.destinationId;
 
       if (hasDestinationId && destinationId !== "this-device") {
-        return { ok: false, error: "invalid_request" };
+        return {
+          ok: false,
+          error: "invalid_request",
+          message: pageCastRejectionReason(normalizeLinkedPageCastPayload, rawPayload) ?? "destinationId must be 1 to 256 characters",
+        };
       }
 
       let consented = await isOriginApproved(browser.storage.local, origin);
@@ -744,7 +749,11 @@ export class PageCoordinator {
 
       const norm = normalizeLinkedPageCastPayload(rawPayload);
       if (!norm) {
-        return { ok: false, error: "invalid_request" };
+        return {
+          ok: false,
+          error: "invalid_request",
+          message: pageCastRejectionReason(normalizeLinkedPageCastPayload, rawPayload),
+        };
       }
 
       let consented = await isOriginApproved(browser.storage.local, origin);
@@ -848,7 +857,9 @@ export class PageCoordinator {
 
     if (operation === "replace") {
       const norm = normalizeLinkedPageCastPayload(rawPayload);
-      if (!norm) return { ok: false, error: "invalid_request" };
+      if (!norm) {
+        return { ok: false, error: "invalid_request", message: pageCastRejectionReason(normalizeLinkedPageCastPayload, rawPayload) };
+      }
       if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
         return { ok: false, error: "not_allowed" };
       }
@@ -870,7 +881,9 @@ export class PageCoordinator {
 
     if (operation === "append") {
       const norm = normalizeLinkedAppendPayload(rawPayload);
-      if (!norm) return { ok: false, error: "invalid_request" };
+      if (!norm) {
+        return { ok: false, error: "invalid_request", message: pageCastRejectionReason(normalizeLinkedAppendPayload, rawPayload) };
+      }
       if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
         return { ok: false, error: "not_allowed" };
       }
@@ -888,7 +901,9 @@ export class PageCoordinator {
 
     if (operation === "jump") {
       const norm = normalizeLinkedJumpPayload(rawPayload);
-      if (!norm) return { ok: false, error: "invalid_request" };
+      if (!norm) {
+        return { ok: false, error: "invalid_request", message: pageCastRejectionReason(normalizeLinkedJumpPayload, rawPayload) };
+      }
       return bridge.sendLinkedCommand({
         type: "linked_jump",
         sessionId,
@@ -898,7 +913,9 @@ export class PageCoordinator {
 
     if (operation === "supply") {
       const norm = normalizeLinkedSupplyPayload(rawPayload);
-      if (!norm) return { ok: false, error: "invalid_request" };
+      if (!norm) {
+        return { ok: false, error: "invalid_request", message: pageCastRejectionReason(normalizeLinkedSupplyPayload, rawPayload) };
+      }
       if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
         return { ok: false, error: "not_allowed" };
       }

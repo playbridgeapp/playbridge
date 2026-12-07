@@ -73,6 +73,31 @@ const ALLOWED_HEADERS = new Set([
   "accept-language",
 ]);
 
+let rejection: string | undefined;
+
+/** Records the first broken rule. Reasons never hold request values. */
+function reject(reason: string): undefined {
+  rejection ??= reason;
+  return undefined;
+}
+
+/** Why `normalize(payload)` returned undefined, for the page's error message. */
+export function pageCastRejectionReason(
+  normalize: (payload: unknown) => unknown,
+  payload: unknown,
+): string | undefined {
+  rejection = undefined;
+  const accepted = normalize(payload) !== undefined;
+  const reason = accepted ? undefined : rejection;
+  rejection = undefined;
+  return reason;
+}
+
+const WEBHOOK_REJECTED = "progressWebhook is not available to websites";
+const PRIVATE_ORIGINS_RULE = "privateNetworkOrigins must be at most 16 bare http or https origins";
+const SUBTITLE_COUNT_RULE = "subtitles exceed 16 per item";
+const SUBTITLE_URL_RULE = "subtitle url must be an http or https URL";
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -90,20 +115,20 @@ function isHttpUrl(value: unknown): value is string {
 
 function privateNetworkOrigins(value: unknown): string[] | undefined {
   if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.length > MAX_PRIVATE_ORIGINS) return undefined;
+  if (!Array.isArray(value) || value.length > MAX_PRIVATE_ORIGINS) return reject(PRIVATE_ORIGINS_RULE);
   const normalized = new Set<string>();
   for (const entry of value) {
-    if (typeof entry !== "string") return undefined;
+    if (typeof entry !== "string") return reject(PRIVATE_ORIGINS_RULE);
     try {
       const url = new URL(entry);
       if ((url.protocol !== "http:" && url.protocol !== "https:") ||
           url.username || url.password ||
-          (url.pathname !== "/" && url.pathname !== "") || url.search || url.hash) return undefined;
+          (url.pathname !== "/" && url.pathname !== "") || url.search || url.hash) return reject(PRIVATE_ORIGINS_RULE);
       const hostname = url.hostname.toLowerCase();
-      if (hostname.includes("*") || hostname === "localhost" || hostname.endsWith(".localhost")) return undefined;
+      if (hostname.includes("*") || hostname === "localhost" || hostname.endsWith(".localhost")) return reject(PRIVATE_ORIGINS_RULE);
       normalized.add(url.origin.toLowerCase());
     } catch {
-      return undefined;
+      return reject(PRIVATE_ORIGINS_RULE);
     }
   }
   return [...normalized];
@@ -120,26 +145,27 @@ function shortString(value: unknown, maxLength: number): string | undefined {
 }
 
 function replayHeaders(value: unknown): Record<string, string> | undefined {
-  if (!isRecord(value)) return undefined;
+  if (!isRecord(value)) return value === undefined ? undefined : reject("headers must be an object");
   const entries: Array<[string, string]> = [];
   const names = new Set<string>();
   let bytes = 0;
   for (const [rawName, rawValue] of Object.entries(value)) {
     const lowerName = rawName.toLowerCase();
-    if (
-      rawName !== rawName.trim() ||
-      !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(rawName) ||
-      !ALLOWED_HEADERS.has(lowerName) ||
-      names.has(lowerName) ||
-      typeof rawValue !== "string" ||
-      /[\u0000-\u001f\u007f]/.test(rawValue) ||
-      ((lowerName === "origin" || lowerName === "referer") && !isHttpUrl(rawValue))
-    ) {
-      return undefined;
+    if (rawName !== rawName.trim() || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(rawName)) {
+      return reject("header name is invalid");
+    }
+    // Safe to echo: a token with no spaces or control characters, and never the value.
+    if (!ALLOWED_HEADERS.has(lowerName)) return reject(`header name not allowed: ${lowerName.slice(0, 64)}`);
+    if (names.has(lowerName)) return reject(`header name repeated: ${lowerName}`);
+    if (typeof rawValue !== "string") return reject(`header ${lowerName} must be a string`);
+    if (/[\u0000-\u001f\u007f]/.test(rawValue)) return reject(`header ${lowerName} contains control characters`);
+    if ((lowerName === "origin" || lowerName === "referer") && !isHttpUrl(rawValue)) {
+      return reject(`header ${lowerName} must be an http or https URL`);
     }
     names.add(lowerName);
     bytes += utf8Bytes(rawName) + utf8Bytes(rawValue);
-    if (entries.length >= MAX_HEADERS || bytes > MAX_HEADER_BYTES) return undefined;
+    if (entries.length >= MAX_HEADERS) return reject("headers exceed 16 entries");
+    if (bytes > MAX_HEADER_BYTES) return reject("headers exceed 16 KiB");
     entries.push([rawName, rawValue]);
   }
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
@@ -147,19 +173,19 @@ function replayHeaders(value: unknown): Record<string, string> | undefined {
 
 function subtitleResources(value: unknown): SubtitleResource[] | undefined {
   if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.length > MAX_SUBTITLES) return undefined;
+  if (!Array.isArray(value) || value.length > MAX_SUBTITLES) return reject(SUBTITLE_COUNT_RULE);
   const resources: SubtitleResource[] = [];
   for (const entry of value) {
-    if (!isRecord(entry) || !isHttpUrl(entry.url)) return undefined;
+    if (!isRecord(entry) || !isHttpUrl(entry.url)) return reject(SUBTITLE_URL_RULE);
     const headers = replayHeaders(entry.headers);
     if (
       entry.headers !== undefined &&
       (!isRecord(entry.headers) || (!headers && Object.keys(entry.headers).length > 0))
-    ) return undefined;
+    ) return reject("headers must be an object of strings");
     const label = shortString(entry.label, 256);
     const language = shortString(entry.language, 64);
-    if (entry.label !== undefined && !label) return undefined;
-    if (entry.language !== undefined && !language) return undefined;
+    if (entry.label !== undefined && !label) return reject("subtitle label must be 1 to 256 characters");
+    if (entry.language !== undefined && !language) return reject("subtitle language must be 1 to 64 characters");
     resources.push({
       url: entry.url,
       ...(headers ? { headers } : {}),
@@ -172,9 +198,9 @@ function subtitleResources(value: unknown): SubtitleResource[] | undefined {
 
 function subtitleUrls(value: unknown): string[] | undefined {
   if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.length > MAX_SUBTITLES) return undefined;
+  if (!Array.isArray(value) || value.length > MAX_SUBTITLES) return reject(SUBTITLE_COUNT_RULE);
   const subtitles = value.map((entry) => isHttpUrl(entry) ? entry : undefined);
-  if (subtitles.some((entry) => entry === undefined)) return undefined;
+  if (subtitles.some((entry) => entry === undefined)) return reject(SUBTITLE_URL_RULE);
   return subtitles as string[];
 }
 
@@ -223,27 +249,30 @@ export function pageCastHasSenderOnlyFields(value: unknown): boolean {
 }
 
 function commonItem(value: Record<string, unknown>): PageCastItem | undefined {
-  if (pageCastHasSenderOnlyFields(value) || !isHttpUrl(value.url)) return undefined;
+  if (pageCastHasSenderOnlyFields(value)) return reject(WEBHOOK_REJECTED);
+  if (!isHttpUrl(value.url)) return reject("item url must be an http or https URL");
   const headers = replayHeaders(value.headers);
   if (
     value.headers !== undefined &&
     (!isRecord(value.headers) || (!headers && Object.keys(value.headers).length > 0))
-  ) return undefined;
+  ) return reject("headers must be an object of strings");
   const subtitles = subtitleUrls(value.subtitles);
   if (value.subtitles !== undefined && !subtitles) return undefined;
   const credentialedSubtitles = subtitleResources(value.subtitleResources);
   if (value.subtitleResources !== undefined && !credentialedSubtitles) return undefined;
   if ((subtitles?.length ?? 0) + (credentialedSubtitles?.length ?? 0) > MAX_SUBTITLES) {
-    return undefined;
+    return reject(SUBTITLE_COUNT_RULE);
   }
   const visualMetadata = value.metadata === undefined ? undefined : metadata(value.metadata);
-  if (value.metadata !== undefined && !visualMetadata) return undefined;
+  if (value.metadata !== undefined && !visualMetadata) return reject("metadata is invalid or exceeds 16 KiB");
   const title = optionalString(value.title);
   const contentType = shortString(value.contentType, 256);
   const startPositionMs = value.startPositionMs;
   if (startPositionMs !== undefined &&
       (typeof startPositionMs !== "number" || !Number.isInteger(startPositionMs) ||
-        startPositionMs < 0 || startPositionMs > MAX_START_POSITION_MS)) return undefined;
+        startPositionMs < 0 || startPositionMs > MAX_START_POSITION_MS)) {
+    return reject("startPositionMs must be a whole number from 0 to 604800000");
+  }
   return {
     url: value.url,
     ...(title ? { title } : {}),
@@ -257,7 +286,7 @@ function commonItem(value: Record<string, unknown>): PageCastItem | undefined {
 }
 
 function item(value: unknown): PageCastItem | undefined {
-  return isRecord(value) ? commonItem(value) : undefined;
+  return isRecord(value) ? commonItem(value) : reject("each item must be an object");
 }
 
 /** Normalizes the documented object, playlist, and bare-array page APIs. */
@@ -292,10 +321,14 @@ export function normalizePageCastPayload(payload: unknown): PageCastRequest | un
 }
 
 function linkedItem(value: unknown): LinkedPageCastItem | undefined {
-  if (!isRecord(value)) return undefined;
+  if (!isRecord(value)) return reject("each item must be an object");
   const id = shortString(value.id, MAX_ITEM_ID_LENGTH);
+  if (!id) {
+    return reject(typeof value.id === "string" && value.id
+      ? "item id exceeds 128 characters" : "item id is required");
+  }
   const common = commonItem(value);
-  if (!id || !common) return undefined;
+  if (!common) return undefined;
   return {
     ...common,
     id,
@@ -303,30 +336,35 @@ function linkedItem(value: unknown): LinkedPageCastItem | undefined {
 }
 
 function linkedItems(value: unknown, allowEmpty = false): LinkedPageCastItem[] | undefined {
-  if (!Array.isArray(value) || value.length > MAX_ITEMS || (!allowEmpty && value.length === 0)) return undefined;
+  if (!Array.isArray(value) || value.length > MAX_ITEMS || (!allowEmpty && value.length === 0)) {
+    return reject("items must hold 1 to 50 items");
+  }
   const items = value.map(linkedItem);
   if (items.some((entry) => entry === undefined)) return undefined;
   const typed = items as LinkedPageCastItem[];
-  if (new Set(typed.map((entry) => entry.id)).size !== typed.length) return undefined;
+  if (new Set(typed.map((entry) => entry.id)).size !== typed.length) return reject("item ids must be unique");
   return typed;
 }
 
 export function normalizeLinkedPageCastPayload(payload: unknown): LinkedPageCastRequest | undefined {
-  if (!isRecord(payload) || pageCastHasSenderOnlyFields(payload)) return undefined;
+  if (!isRecord(payload)) return reject("request must be an object");
+  if (pageCastHasSenderOnlyFields(payload)) return reject(WEBHOOK_REJECTED);
   const items = linkedItems(payload.items);
   if (!items) return undefined;
   const requestedIndex = typeof payload.startIndex === "number" && Number.isInteger(payload.startIndex)
     ? payload.startIndex
     : 0;
-  if (requestedIndex < 0 || requestedIndex >= items.length) return undefined;
+  if (requestedIndex < 0 || requestedIndex >= items.length) return reject("startIndex is outside items");
   const initialOrientation = payload.initialOrientation;
-  if (initialOrientation !== undefined && initialOrientation !== "auto" && initialOrientation !== "portrait" && initialOrientation !== "landscape") return undefined;
+  if (initialOrientation !== undefined && initialOrientation !== "auto" && initialOrientation !== "portrait" && initialOrientation !== "landscape") {
+    return reject("initialOrientation must be auto, portrait or landscape");
+  }
   const visualMetadata = payload.metadata === undefined ? undefined : metadata(payload.metadata);
-  if (payload.metadata !== undefined && !visualMetadata) return undefined;
-  if (payload.preplay !== undefined && typeof payload.preplay !== "boolean") return undefined;
-  if (payload.skipPreplay !== undefined && typeof payload.skipPreplay !== "boolean") return undefined;
+  if (payload.metadata !== undefined && !visualMetadata) return reject("metadata is invalid or exceeds 16 KiB");
+  if (payload.preplay !== undefined && typeof payload.preplay !== "boolean") return reject("preplay must be a boolean");
+  if (payload.skipPreplay !== undefined && typeof payload.skipPreplay !== "boolean") return reject("skipPreplay must be a boolean");
   const privateOrigins = privateNetworkOrigins(payload.privateNetworkOrigins);
-  if (payload.privateNetworkOrigins !== undefined && !privateOrigins) return undefined;
+  if (payload.privateNetworkOrigins !== undefined && !privateOrigins) return reject(PRIVATE_ORIGINS_RULE);
   return {
     items,
     startIndex: requestedIndex,
@@ -339,7 +377,8 @@ export function normalizeLinkedPageCastPayload(payload: unknown): LinkedPageCast
 }
 
 export function normalizeLinkedAppendPayload(payload: unknown): { items: LinkedPageCastItem[]; privateNetworkOrigins?: string[] } | undefined {
-  if (!isRecord(payload) || pageCastHasSenderOnlyFields(payload)) return undefined;
+  if (!isRecord(payload)) return reject("request must be an object");
+  if (pageCastHasSenderOnlyFields(payload)) return reject(WEBHOOK_REJECTED);
   const items = linkedItems(payload.items);
   const privateOrigins = privateNetworkOrigins(payload.privateNetworkOrigins);
   if (!items || (payload.privateNetworkOrigins !== undefined && !privateOrigins)) return undefined;
@@ -351,19 +390,23 @@ export function normalizeLinkedAppendPayload(payload: unknown): { items: LinkedP
 
 export function normalizeLinkedJumpPayload(payload: unknown): { index: number } | undefined {
   if (!isRecord(payload) || pageCastHasSenderOnlyFields(payload) || typeof payload.index !== "number" || !Number.isInteger(payload.index) || payload.index < 0) {
-    return undefined;
+    return reject("jump index must be a whole number of 0 or more");
   }
   return { index: payload.index };
 }
 
 export function normalizeLinkedSupplyPayload(payload: unknown): LinkedPageCastSupply | undefined {
-  if (!isRecord(payload) || pageCastHasSenderOnlyFields(payload)) return undefined;
+  if (!isRecord(payload)) return reject("request must be an object");
+  if (pageCastHasSenderOnlyFields(payload)) return reject(WEBHOOK_REJECTED);
   const requestId = shortString(payload.requestId, 128);
   const endOfList = payload.endOfList === true;
   const items = linkedItems(payload.items, endOfList);
   const privateOrigins = privateNetworkOrigins(payload.privateNetworkOrigins);
   if (!requestId || !items || (items.length === 0 && !endOfList) ||
-      (payload.privateNetworkOrigins !== undefined && !privateOrigins)) return undefined;
+      (payload.privateNetworkOrigins !== undefined && !privateOrigins)) {
+    return reject(!requestId ? "requestId must be 1 to 128 characters"
+      : "items may be empty only with endOfList");
+  }
   return {
     requestId,
     items,

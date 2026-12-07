@@ -9,6 +9,7 @@ import {
   normalizeLinkedSupplyPayload,
   normalizePageCastPayload,
   pageCastRequestWithinLimit,
+  pageCastRejectionReason,
 } from "../src/geckoview/page-cast";
 
 test("rejects sender-only progressWebhook at request and item boundaries", () => {
@@ -254,4 +255,17 @@ test("requires explicit end-of-list for an empty lazy response", () => {
     normalizeLinkedSupplyPayload({ requestId: "need-1", items: [], endOfList: true }),
     { requestId: "need-1", items: [], endOfList: true },
   );
+});
+
+test("names the rule a rejected request broke", () => {
+  const media = "https://media.example/a.mp4";
+  const why = (item: Record<string, unknown>) => pageCastRejectionReason(
+    normalizeLinkedPageCastPayload, { items: [{ id: "a", url: media, ...item }] });
+  assert.equal(why({ id: "x".repeat(129) }), "item id exceeds 128 characters");
+  assert.equal(why({ id: "" }), "item id is required");
+  assert.equal(why({ url: "file:///a" }), "item url must be an http or https URL");
+  assert.equal(why({ headers: { "X-Foo": "secret" } }), "header name not allowed: x-foo");
+  assert.equal(why({ headers: { Cookie: "a\nb" } }), "header cookie contains control characters");
+  assert.equal(why({ startPositionMs: -1 }), "startPositionMs must be a whole number from 0 to 604800000");
+  assert.equal(why({}), undefined);
 });

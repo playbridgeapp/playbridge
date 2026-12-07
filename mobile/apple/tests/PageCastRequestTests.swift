@@ -74,6 +74,17 @@ import Foundation
         rejects(["url": media, "skipPreplay": 1])
         rejects(["url": media, "preplay": 1])
         rejects(["url": media, "headers": ["Host": "bad.example"]])
+        func rule(_ item: [String: Any]) -> String? {
+            do { _ = try PageCastRequest.parseItems([["id": "a", "url": media].merging(item) { $1 }], linked: true); return nil }
+            catch { return (error as? PageCastError)?.detail }
+        }
+        precondition(rule(["id": ""]) == "item id is required")
+        precondition(rule(["id": String(repeating: "x", count: 129)]) == "item id exceeds 128 characters")
+        precondition(rule(["url": "file:///a"]) == "item url must be an http or https URL")
+        precondition(rule(["headers": ["X-Foo": "secret"]]) == "header name not allowed: x-foo")
+        precondition(rule(["headers": ["Cookie": "a\nb"]]) == "header cookie contains control characters")
+        precondition(rule(["headers": ["Origin": "nope"]]) == "header origin must be an http or https URL")
+        precondition(rule(["startPositionMs": -1]) == "startPositionMs must be a whole number from 0 to 604800000")
         rejects(["url": media, "headers": ["Origin": "file:///private/test"]])
         rejects(["url": media, "headers": ["Cookie": "one\r\ntwo"]])
         rejects(["url": media, "headers": ["Accept": "a", "accept": "b"]])
