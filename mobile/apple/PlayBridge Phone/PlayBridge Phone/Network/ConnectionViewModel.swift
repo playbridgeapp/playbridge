@@ -2158,6 +2158,10 @@ extension ConnectionViewModel: PageCastTransport {
         guard let websitePhonePlayback else { throw PageCastError(code: "session_ended") }
         try await websitePhonePlayback.jump(index)
     }
+    @MainActor func replaceWebsiteLocalPlayback(_ request: PageCastRequest) async throws {
+        guard let websitePhonePlayback else { throw PageCastError(code: "session_ended") }
+        try await websitePhonePlayback.replace(request)
+    }
     @MainActor func detachWebsiteLocalPlayback() { websitePhonePlayback?.detach() }
 
     var canReconnectWebsiteReceiver: Bool { !isAirPlay && !isExternalReceiver && pairedDevice != nil }

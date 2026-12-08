@@ -123,6 +123,24 @@ import Foundation
             contentType: item["contentType"] as? String, posterURL: Self.posterURL(item),
             prepare: { try await Self.prepare(item) })
     }
+    /// Swaps the whole queue and starts at the new request's start item, keeping this player on screen.
+    func replace(_ request: PageCastRequest) async throws {
+        guard !closed, !changingItem, request.items.indices.contains(request.startIndex) else { throw PageCastError(code: "stale_request") }
+        changingItem = true; session.websiteQueueError = nil; updateQueue()
+        defer { changingItem = false; updateQueue() }
+        let item = request.items[request.startIndex]
+        let media = try await Self.prepare(item)
+        try Task.checkCancellation()
+        guard !closed else { throw PageCastError(code: "session_ended") }
+        // Flush the old identity and position before switching, just as a jump does.
+        if !ended { event?("statechange", snapshot()) }
+        guard !closed else { throw PageCastError(code: "session_ended") }
+        items = request.items; index = request.startIndex; ended = false; endOfList = false
+        updateTracks(); updateQueue()
+        await session.replaceWebsiteMedia(media, title: item["title"] as? String ?? "", resumeMs: item["start_position_ms"] as? Int ?? 0,
+            contentType: item["contentType"] as? String, posterURL: Self.posterURL(item),
+            prepare: { try await Self.prepare(item) })
+    }
     private func advanceIfAvailable() {
         guard ended, index + 1 < items.count else { return }
         navigate(to: index + 1)
