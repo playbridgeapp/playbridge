@@ -340,6 +340,9 @@ class ReceiverServer extends ChangeNotifier {
         if (raw is String && connectionId is int) {
           final requestId = event['request_id'] as String?;
           final command = parseCommand(raw);
+          if (command is PlaylistCmd || command is QueueAddCmd) {
+            debugLogIncomingPlayCommand(raw);
+          }
           if (command is VolumeCmd ||
               command is RemoteCmd &&
                   const {'volume_up', 'volume_down', 'mute'}

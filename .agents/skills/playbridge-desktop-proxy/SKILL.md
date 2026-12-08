@@ -20,7 +20,7 @@ description: Work on PlayBridge Flutter Desktop and its Rust-backed receiver ada
 
 1. Follow the root `AGENTS.md` and preserve unrelated Desktop working-tree edits.
 2. Keep proxy credentials and session authorization out of logs.
-3. Preserve authenticated headers without exposing full stream URLs or tokens in diagnostics.
+3. Preserve authenticated headers without exposing full stream URLs or tokens in diagnostics. The one exception is debug builds logging incoming play commands to the terminal (see the root `AGENTS.md` repository rules).
 4. Preserve the persisted receiver TLS identity and SPKI pin across the Rust migration. Store paired credentials as SHA-256 token digests and refresh the runtime after forgetting devices so active credentials are revoked.
 5. Keep platform-specific Desktop behavior compatible with macOS, Windows, and Linux where practical.
 

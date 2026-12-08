@@ -109,6 +109,13 @@ The root `shared/` directory has no standalone Gradle wrapper. Validate shared c
 - Debug-only, non-persisted logs may include full URLs and all request/response header
   names and values for troubleshooting. This exception applies only to debug builds
   and output that is not retained or exposed through diagnostics endpoints.
+- Debug builds may log the complete JSON of play, playlist and queue commands a
+  receiver gets (item URLs, headers, metadata), so a failed cast can be traced to
+  what the sender or website actually sent. Gate it with `kDebugMode` (or the
+  platform's debug-build check) and write it to the terminal only, never to a
+  persisted log or a diagnostics export. Release and profile builds never do this.
+  Do not log pairing, authentication or signing frames this way. Desktop:
+  `debugLogIncomingPlayCommand` in `desktop/lib/extension_request_debug_log.dart`.
 - Release logs and persisted logs require extra caution: never record tokens,
   signing or pairing credentials, authenticated stream URLs, sensitive header values,
   or other secrets. Redact URLs and header values before persistence.

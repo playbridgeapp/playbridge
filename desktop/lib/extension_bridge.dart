@@ -133,6 +133,7 @@ class ExtensionBridge {
               }
             } on Object {/* Ignore malformed JSON below. */}
             if (linked != null) {
+              debugLogIncomingPlayCommand(line, source: 'ext-linked');
               unawaited(linkedPlayback
                   .handle(linked, socket, (event) => _send(socket, event))
                   .then((result) {

@@ -7,6 +7,14 @@ void main() {
     expect(extensionRequestDebugLoggingEnabled, kDebugMode);
   });
 
+  test('incoming play commands are logged whole on one line', () {
+    expect(
+      formatIncomingPlayCommandForDebug(
+          '{"action":"playlist","items":[{"url":"http://10.8.0.7/a"}],\n"x":"\t"}'),
+      r'[receiver] play command: {"action":"playlist","items":[{"url":"http://10.8.0.7/a"}],\n"x":"\t"}',
+    );
+  });
+
   group('formatExtensionCastRequestForDebug', () {
     test('shows useful browser headers in a deterministic order', () {
       final lines = formatExtensionCastRequestForDebug(
