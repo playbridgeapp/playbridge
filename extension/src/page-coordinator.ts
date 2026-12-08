@@ -1,6 +1,7 @@
 import browser from "./browser";
 import * as bridge from "./native-bridge";
 import { normalizeOrigin, originFromUrl } from "./core/page-origin";
+import { UNDECLARED_PRIVATE_ORIGIN_RULE, undeclaredPrivateOrigin } from "./core/private-network";
 import {
   getOrCreateInstallSecret,
   formatPlaybackDestination,
@@ -498,6 +499,21 @@ export class PageCoordinator {
     return true;
   }
 
+  /**
+   * Fails a request that uses a private address its page neither declared nor
+   * had approved, so the page learns why instead of the receiver refusing the
+   * media later. The message names the rule, never the address.
+   */
+  private async undeclaredPrivateRejection(
+    origin: string,
+    items: Parameters<typeof undeclaredPrivateOrigin>[0],
+    declared: string[] | undefined,
+  ): Promise<Record<string, unknown> | null> {
+    const approved = await getApprovedPrivateOrigins(browser.storage.local, origin);
+    if (undeclaredPrivateOrigin(items, declared, approved) === undefined) return null;
+    return { ok: false, error: "invalid_request", message: UNDECLARED_PRIVATE_ORIGIN_RULE };
+  }
+
   public async openPicker(origin: string): Promise<void> {
     const norm = originFromUrl(origin) ?? origin;
     try {
@@ -667,8 +683,13 @@ export class PageCoordinator {
       const payloadObj = (rawPayload && typeof rawPayload === "object" ? rawPayload : {}) as Record<string, unknown>;
       const destinationId = payloadObj.destinationId;
 
-      if (!norm || typeof destinationId !== "string" || !destinationId || destinationId.length > 256) {
-        return { ok: false, error: "invalid_request" };
+      const hasDestinationId = destinationId !== undefined && destinationId !== null;
+      if (!norm || (hasDestinationId && (typeof destinationId !== "string" || !destinationId || destinationId.length > 256))) {
+        return {
+          ok: false,
+          error: "invalid_request",
+          message: pageCastRejectionReason(normalizeLinkedPageCastPayload, rawPayload),
+        };
       }
 
       const consented = await isOriginApproved(browser.storage.local, origin);
@@ -678,15 +699,27 @@ export class PageCoordinator {
 
       const secret = await getOrCreateInstallSecret(browser.storage.local);
       const state = bridge.getState();
-      const matches = await destinationIdMatches(destinationId, origin, state.selection, secret);
-      if (!matches) {
-        return { ok: false, error: "destination_changed" };
+      if (hasDestinationId) {
+        const matches = await destinationIdMatches(destinationId as string, origin, state.selection, secret);
+        if (!matches) {
+          return { ok: false, error: "destination_changed" };
+        }
+      } else {
+        // No id means "the destination the user has selected now".
+        const connected = !state.selection || state.selection.kind === "local"
+          ? state.desktopConnected
+          : state.selection.status === "connected";
+        if (!connected) {
+          return { ok: false, error: "connect_failed" };
+        }
       }
 
       const targetEndpoint =
         !state.selection || state.selection.kind === "local"
           ? "local"
           : state.selection.id;
+      const undeclared = await this.undeclaredPrivateRejection(origin, norm.items, norm.privateNetworkOrigins);
+      if (undeclared) return undeclared;
       if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
         return { ok: false, error: "not_allowed" };
       }
@@ -769,6 +802,8 @@ export class PageCoordinator {
         consented = true;
       }
 
+      const undeclared = await this.undeclaredPrivateRejection(origin, norm.items, norm.privateNetworkOrigins);
+      if (undeclared) return undeclared;
       if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
         return { ok: false, error: "not_allowed" };
       }
@@ -860,6 +895,8 @@ export class PageCoordinator {
       if (!norm) {
         return { ok: false, error: "invalid_request", message: pageCastRejectionReason(normalizeLinkedPageCastPayload, rawPayload) };
       }
+      const undeclared = await this.undeclaredPrivateRejection(origin, norm.items, norm.privateNetworkOrigins);
+      if (undeclared) return undeclared;
       if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
         return { ok: false, error: "not_allowed" };
       }
@@ -884,6 +921,8 @@ export class PageCoordinator {
       if (!norm) {
         return { ok: false, error: "invalid_request", message: pageCastRejectionReason(normalizeLinkedAppendPayload, rawPayload) };
       }
+      const undeclared = await this.undeclaredPrivateRejection(origin, norm.items, norm.privateNetworkOrigins);
+      if (undeclared) return undeclared;
       if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
         return { ok: false, error: "not_allowed" };
       }
@@ -916,6 +955,8 @@ export class PageCoordinator {
       if (!norm) {
         return { ok: false, error: "invalid_request", message: pageCastRejectionReason(normalizeLinkedSupplyPayload, rawPayload) };
       }
+      const undeclared = await this.undeclaredPrivateRejection(origin, norm.items, norm.privateNetworkOrigins);
+      if (undeclared) return undeclared;
       if (!(await this.ensurePrivateOrigins(origin, norm.privateNetworkOrigins, userActivation))) {
         return { ok: false, error: "not_allowed" };
       }
