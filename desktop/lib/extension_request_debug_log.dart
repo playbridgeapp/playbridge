@@ -21,6 +21,22 @@ void debugLogExtensionCastRequest({
   }
 }
 
+/// Writes the complete JSON of a play or queue command the receiver got, from a
+/// sender over WSS or from a website through the extension bridge.
+///
+/// Debug builds only, and only to stderr, so it never reaches the persistent
+/// `debugPrint` log or the diagnostics export. Use it to see exactly which
+/// URLs, headers and metadata a sender or website handed over.
+void debugLogIncomingPlayCommand(String raw, {String source = 'receiver'}) {
+  if (!kDebugMode) return;
+  stderr.writeln(formatIncomingPlayCommandForDebug(raw, source: source));
+}
+
+/// One line per command, with control characters escaped.
+String formatIncomingPlayCommandForDebug(String raw,
+        {String source = 'receiver'}) =>
+    '[$source] play command: ${_escapeControlCharacters(raw)}';
+
 void debugLogNetworkRequest({
   required String source,
   required String url,
