@@ -1,7 +1,8 @@
 # iOS website casting
 
 The iOS browser supports `window.playbridge.cast()`, `linkCast()`, and the
-unified `play()` page API. `play()` uses the selected native destination: this
+unified `play()` page API. `play()` is the one to use; `cast()` and `linkCast()`
+are deprecated. `play()` uses the selected native destination: this
 phone, a PlayBridge receiver, or a supported external destination. Legacy
 `cast()`/`linkCast()` use PlayBridge receiver selection. Normal user-initiated
 casting from the detected-media sheet retains its existing destination types.
@@ -82,7 +83,7 @@ window.playbridge.cast({
 });
 ```
 
-`linkCast()` returns a promise for a session. Each linked item additionally needs
+`play()` and the deprecated `linkCast()` return a promise for a session. Each linked item additionally needs
 a unique `id`. The session implements Android's methods and events:
 
 ```js
