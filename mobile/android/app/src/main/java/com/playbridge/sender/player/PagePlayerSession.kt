@@ -28,6 +28,8 @@ object PagePlayerSession {
     val waitingForNext: StateFlow<Boolean> = _waitingForNext
     private class Session(val request: LinkedPageCastOpenRequest, val emit: (String, JSONObject) -> Unit) {
         val items = request.items.toMutableList()
+        /** Where playback starts when a player attaches; moved by replace and jump before one does. */
+        var startIndex = request.startIndex
         var player: Player? = null
         var context: Context? = null
         val createdAtMillis = System.currentTimeMillis()
@@ -42,6 +44,8 @@ object PagePlayerSession {
         var listener: Player.Listener? = null
         var lastProgress: JSONObject? = null
     }
+    private const val MAX_ITEMS = 50
+    private const val MAX_ITEMS_PER_SESSION = 200
     private val handler = Handler(Looper.getMainLooper())
     private var active: Session? = null
     private val ticker = object : Runnable {
@@ -81,8 +85,8 @@ object PagePlayerSession {
         session.listener?.let { session.player?.removeListener(it) }
         session.onQueueFinished = onQueueFinished
         session.player = player; session.context = context.applicationContext
-        val index = (startIndex ?: session.request.startIndex).coerceIn(0, session.items.lastIndex)
-        val position = startPositionMs ?: session.items[session.request.startIndex].payload.start_position_ms ?: 0
+        val index = (startIndex ?: session.startIndex).coerceIn(0, session.items.lastIndex)
+        val position = startPositionMs ?: session.items[index].payload.start_position_ms ?: 0
         if (player is ExoPlayer) player.setMediaSources(session.items.map { source(context, it) }, index, position)
         else player.setMediaItems(session.items.map(::mediaItem), index, position)
         val listener = object : Player.Listener {
@@ -126,6 +130,67 @@ object PagePlayerSession {
         if (session.waitingAtEnd && items.isEmpty() && endOfList) session.onQueueFinished?.invoke()
         if (items.isNotEmpty()) { session.waitingAtEnd = false; _waitingForNext.value = false }
         return true
+    }
+
+    /** Why a queue edit was refused. */
+    enum class EditResult { OK, NO_SESSION, INVALID, LIMIT }
+
+    /**
+     * Swaps the whole queue and starts at [startIndex]. Works before a player attaches: the
+     * attach then starts from the new queue.
+     */
+    fun replace(id: String, items: List<LinkedPageCastItem>, startIndex: Int): EditResult {
+        val session = active?.takeIf { it.request.sessionId == id } ?: return EditResult.NO_SESSION
+        if (items.isEmpty() || startIndex !in items.indices || items.size > MAX_ITEMS ||
+            items.map { it.id }.distinct().size != items.size) return EditResult.INVALID
+        session.items.clear(); session.items.addAll(items)
+        session.startIndex = startIndex
+        session.need = null; session.lastSupply = null; session.endOfList = false
+        session.waitingAtEnd = false; _waitingForNext.value = false
+        val player = session.player
+        val context = session.context
+        if (player != null && context != null) {
+            val position = items[startIndex].payload.start_position_ms ?: 0
+            if (player is ExoPlayer) player.setMediaSources(items.map { source(context, it) }, startIndex, position)
+            else player.setMediaItems(items.map(::mediaItem), startIndex, position)
+            player.prepare(); player.play()
+        }
+        session.lastActivityAtMillis = System.currentTimeMillis()
+        report(session)
+        return EditResult.OK
+    }
+
+    /** Adds [items] to the end of the queue. Ids must be new to the session. */
+    fun append(id: String, items: List<LinkedPageCastItem>): EditResult {
+        val session = active?.takeIf { it.request.sessionId == id } ?: return EditResult.NO_SESSION
+        if (items.isEmpty() || items.map { it.id }.distinct().size != items.size ||
+            items.any { added -> session.items.any { it.id == added.id } }) return EditResult.INVALID
+        if (session.items.size + items.size > MAX_ITEMS_PER_SESSION) return EditResult.LIMIT
+        val player = session.player
+        val context = session.context
+        val wasEnded = player?.playbackState == Player.STATE_ENDED
+        val nextIndex = session.items.size
+        session.items += items
+        if (player != null && context != null) {
+            if (player is ExoPlayer) player.addMediaSources(items.map { source(context, it) })
+            else player.addMediaItems(items.map(::mediaItem))
+            if (wasEnded) { player.seekTo(nextIndex, 0); player.prepare(); player.play() }
+        }
+        session.waitingAtEnd = false; _waitingForNext.value = false
+        session.lastActivityAtMillis = System.currentTimeMillis()
+        report(session)
+        return EditResult.OK
+    }
+
+    /** Moves playback to the item at [index]. */
+    fun jump(id: String, index: Int): EditResult {
+        val session = active?.takeIf { it.request.sessionId == id } ?: return EditResult.NO_SESSION
+        if (index !in session.items.indices) return EditResult.INVALID
+        session.startIndex = index
+        session.player?.let { it.seekTo(index, 0); it.prepare(); it.play() }
+        session.lastActivityAtMillis = System.currentTimeMillis()
+        report(session)
+        return EditResult.OK
     }
 
     fun ready(id: String) {

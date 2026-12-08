@@ -166,16 +166,51 @@ class LinkedPageCastCoordinatorTest {
     }
 
     @Test
-    fun `play requires a destination id and open does not`() {
+    fun `play uses the current destination when it names none, and rejects a malformed id`() {
         val missing = JSONObject(validOpenMessage().toString()).put("type", "linked_play")
-        assertNull(LinkedPageCastCoordinator.parseOpenMessage(missing))
+        val current = LinkedPageCastCoordinator.parseOpenMessage(missing)!!
+        assertNull(current.destinationId)
+        assertEquals(true, current.usesCurrentDestination)
+        val nullId = JSONObject(validOpenMessage().toString()).put("type", "linked_play")
+        nullId.getJSONObject("payload").put("destinationId", JSONObject.NULL)
+        assertEquals(true, LinkedPageCastCoordinator.parseOpenMessage(nullId)!!.usesCurrentDestination)
         val blank = JSONObject(validOpenMessage().toString()).put("type", "linked_play")
         blank.getJSONObject("payload").put("destinationId", "")
         assertNull(LinkedPageCastCoordinator.parseOpenMessage(blank))
+        assertEquals("destinationId must be 1 to 256 characters", LinkedPageCastCoordinator.openRejectionReason(blank))
+        val number = JSONObject(validOpenMessage().toString()).put("type", "linked_play")
+        number.getJSONObject("payload").put("destinationId", 5)
+        assertNull(LinkedPageCastCoordinator.parseOpenMessage(number))
         val play = JSONObject(validOpenMessage().toString()).put("type", "linked_play")
         play.getJSONObject("payload").put("destinationId", "this-device")
-        assertEquals("this-device", LinkedPageCastCoordinator.parseOpenMessage(play)!!.destinationId)
-        assertNull(LinkedPageCastCoordinator.parseOpenMessage(validOpenMessage())!!.destinationId)
+        val explicit = LinkedPageCastCoordinator.parseOpenMessage(play)!!
+        assertEquals("this-device", explicit.destinationId)
+        assertEquals(false, explicit.usesCurrentDestination)
+        val open = LinkedPageCastCoordinator.parseOpenMessage(validOpenMessage())!!
+        assertNull(open.destinationId)
+        assertEquals(false, open.usesCurrentDestination)
+    }
+
+    @Test
+    fun `an operation that cannot prompt names the rule only for undeclared private origins`() {
+        val lan = "http://10.8.0.7:8889"
+        val other = "http://10.8.0.7:9000"
+        // Not declared: the page can fix it, so say how.
+        assertEquals(
+            "invalid_request" to LinkedPageCastCoordinator.UNDECLARED_PRIVATE_ORIGIN_RULE,
+            LinkedPageCastCoordinator.unapprovedPrivateOriginRejection(emptySet(), setOf(lan)),
+        )
+        // One declared, one not: still the page's mistake.
+        assertEquals(
+            "invalid_request",
+            LinkedPageCastCoordinator.unapprovedPrivateOriginRejection(setOf(lan), setOf(lan, other)).first,
+        )
+        // Declared but the user has not approved it: only the user can fix that.
+        assertEquals(
+            "not_allowed" to null,
+            LinkedPageCastCoordinator.unapprovedPrivateOriginRejection(setOf(lan), setOf(lan)),
+        )
+        assertEquals(false, LinkedPageCastCoordinator.UNDECLARED_PRIVATE_ORIGIN_RULE.contains("10."))
     }
 
     @Test
