@@ -12,6 +12,7 @@ protocol PageCastTransport: AnyObject {
     @MainActor func cancelWebsiteLocalPreparation()
     @MainActor func appendWebsiteLocalItems(_ items: [[String: Any]], endOfList: Bool)
     @MainActor func jumpWebsiteLocalItem(_ index: Int) async throws
+    @MainActor func replaceWebsiteLocalPlayback(_ request: PageCastRequest) async throws
     @MainActor func detachWebsiteLocalPlayback()
     var destinationID: String? { get }
     var isConnected: Bool { get }
@@ -53,6 +54,7 @@ extension PageCastTransport {
     @MainActor func cancelWebsiteLocalPreparation() {}
     @MainActor func appendWebsiteLocalItems(_ items: [[String: Any]], endOfList: Bool) {}
     @MainActor func jumpWebsiteLocalItem(_ index: Int) async throws { throw PageCastError(code: "unsupported_target") }
+    @MainActor func replaceWebsiteLocalPlayback(_ request: PageCastRequest) async throws { throw PageCastError(code: "unsupported_target") }
     @MainActor func detachWebsiteLocalPlayback() {}
     func websiteMatchesReceiver(_ id: String) -> Bool { destinationID == id }
     func queryWebsiteState() { queryContext() }
@@ -327,14 +329,10 @@ final class PageCastCoordinator: ObservableObject {
             reply(request)
             return
         }
-        let expected: String?
-        if request.operation == "play" {
-            guard let id = (request.payload as? [String: Any])?["destinationId"] as? String,
-                  !id.isEmpty, id.utf16.count <= 256 else { throw PageCastError(code: "invalid_request") }
-            expected = id
-            try checkDestination(id, origin: request.origin)
-        } else { expected = nil }
+        var expected = try requestedDestination(request)
+        let usesCurrentDestination = request.operation == "play" && expected == nil
         let grants = try await authorize(request, items: parsed.items, declared: parsed.privateOrigins, metadata: parsed.metadata)
+        if usesCurrentDestination { expected = try currentDestination(request) }
         if let expected { try checkDestination(expected, origin: request.origin) }
         // This phone and non-PlayBridge devices fetch through the phone's proxy, limited to these grants.
         let phoneFetched = parsed.withAllowedPrivateOrigins(grants)
@@ -394,15 +392,11 @@ final class PageCastCoordinator: ObservableObject {
     /// A linked session in the watch party: the first video plays, the rest go to Up next,
     /// and the website hears the party's state and supplies more videos as they're needed.
     private func openInParty(_ request: Request, parsed: PageCastRequest, transport: PageCastTransport) async throws {
-        let expected: String?
-        if request.operation == "play" {
-            guard let id = (request.payload as? [String: Any])?["destinationId"] as? String,
-                  !id.isEmpty, id.utf16.count <= 256 else { throw PageCastError(code: "invalid_request") }
-            expected = id
-            try checkDestination(id, origin: request.origin)
-        } else { expected = nil }
+        var expected = try requestedDestination(request)
+        let usesCurrentDestination = request.operation == "play" && expected == nil
         let grants = try await authorize(request, items: parsed.items, declared: parsed.privateOrigins, metadata: parsed.metadata)
         try check(request)
+        if usesCurrentDestination { expected = try currentDestination(request) }
         if let expected { try checkDestination(expected, origin: request.origin) }
         guard transport.websitePartySelected, let rawId = transport.playbackDestination["id"] as? String else {
             throw PageCastError(code: "receiver_changed")
@@ -531,6 +525,24 @@ final class PageCastCoordinator: ObservableObject {
         return PageDestinationPrivacy.project(raw, origin: origin, approved: permissions.isApproved(origin), secret: permissions.installSecret())
     }
 
+    /// The destination id a play() named, checked now. Nil when it named none (the current one is meant)
+    /// or the operation is not play. A present but malformed id is invalid, never "none".
+    private func requestedDestination(_ request: Request) throws -> String? {
+        guard request.operation == "play" else { return nil }
+        let value = (request.payload as? [String: Any])?["destinationId"]
+        if value == nil || value is NSNull { return nil }
+        guard let id = value as? String, !id.isEmpty, id.utf16.count <= 256 else { throw PageCastError(code: "invalid_request") }
+        try checkDestination(id, origin: request.origin)
+        return id
+    }
+
+    /// The id the page may use for the destination selected now. Available only after website consent.
+    private func currentDestination(_ request: Request) throws -> String {
+        guard let id = websiteDestination(for: request.origin)["id"] as? String,
+              id != PageDestinationPrivacy.unavailableId else { throw PageCastError(code: "receiver_changed") }
+        return id
+    }
+
     private func checkDestination(_ id: String, origin: String) throws {
         guard let rawId = transport?.playbackDestination["id"] as? String,
               PageDestinationPrivacy.matches(pageId: id, rawId: rawId, origin: origin, secret: permissions.installSecret()) else {
@@ -631,7 +643,7 @@ final class PageCastCoordinator: ObservableObject {
         guard combined.count <= 16 else { throw PageCastError(code: "resource_limit") }
         let ids = items.compactMap { $0["id"] as? String }
         if let parsed {
-            if session.local { throw PageCastError(code: "unsupported_target") }
+            if session.local { try await transport.replaceWebsiteLocalPlayback(parsed.withAllowedPrivateOrigins(combined)) }
             else {
                 transport.noteCastOrigin(Self.castOrigin(request))
                 try await transport.sendWebsitePlaylist(parsed, allowedPrivateOrigins: combined)

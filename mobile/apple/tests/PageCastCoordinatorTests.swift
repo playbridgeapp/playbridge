@@ -23,6 +23,7 @@ private final class FakeTransport: PageCastTransport {
     var localOpens = 0
     var localPreparation: (() async -> Void)?
     var localAppends = 0
+    var localReplaces: [PageCastRequest] = []
     var localDetached = 0
     var localCommits = 0
     var localCancellation = 0
@@ -49,6 +50,11 @@ private final class FakeTransport: PageCastTransport {
         localAppends += items.count; localFinishedSupply = endOfList; phoneFetchedItems += items
     }
     @MainActor func jumpWebsiteLocalItem(_ index: Int) async throws { localState?["currentIndex"] = index }
+    @MainActor func replaceWebsiteLocalPlayback(_ request: PageCastRequest) async throws {
+        localReplaces.append(request)
+        phoneFetchedItems += request.items
+        localState?["currentIndex"] = request.startIndex
+    }
     @MainActor func detachWebsiteLocalPlayback() { localDetached += 1 }
     @MainActor func startWebsiteExternalPlayback(_ request: PageCastRequest) async throws {
         externalOpens += 1
@@ -307,6 +313,52 @@ private final class FakeTransport: PageCastTransport {
     }
 
     /// This phone and non-PlayBridge devices fetch through the phone's proxy, which needs each item's grants.
+    /// A play() without a destination id means the destination selected now, with the same checks as an explicit id.
+    @MainActor static func playWithoutDestinationUsesTheCurrentOne() async {
+        do {
+            let f = Fixture(approved: true)
+            let play = f.send("play", payload: ["items": [Fixture.item()]])
+            _ = await f.response(play)
+            precondition(f.transport.sends.count == 1, "A selected, connected receiver must receive the playlist")
+        }
+        do {
+            let f = Fixture(approved: true)
+            f.transport.isConnected = false
+            _ = await f.response(f.send("play", payload: ["items": [Fixture.item()]]), error: "connect_failed")
+            precondition(f.transport.sends.isEmpty && f.transport.localOpens == 0)
+        }
+        do {
+            let f = Fixture(approved: true)
+            f.transport.destinationID = nil; f.transport.isConnected = false; f.transport.playbackKind = "native"
+            // Nothing selected: the page learns the receiver is not there, and nothing is sent.
+            let play = f.send("play", payload: ["destinationId": NSNull(), "items": [Fixture.item()]])
+            _ = await f.response(play, error: "connect_failed")
+            precondition(f.transport.sends.isEmpty && f.transport.localOpens == 0)
+        }
+        do {
+            let f = Fixture(approved: true)
+            f.transport.selectWebsiteLocalDestination()
+            let session = await f.response(f.send("play", payload: ["items": [Fixture.item()]]))["sessionId"] as? String
+            precondition(session != nil && f.transport.localOpens == 1 && f.transport.localCommits == 1)
+        }
+        print("PASS play without destinationId uses the current destination")
+    }
+
+    /// A This device session can swap its whole queue; an external receiver still cannot.
+    @MainActor static func localSessionReplacesItsQueue() async {
+        let f = Fixture(approved: true)
+        f.transport.selectWebsiteLocalDestination()
+        let session = await f.response(f.send("play", payload: ["destinationId": "this-device", "items": [Fixture.item("one")]]))["sessionId"] as! String
+        _ = await f.response(f.send("ping", session: session, payload: ["ready": true]))
+        _ = await f.response(f.send("replace", session: session, payload: ["items": [Fixture.item("r1"), Fixture.item("r2")], "startIndex": 1]))
+        precondition(f.transport.localReplaces.count == 1)
+        precondition(f.transport.localReplaces[0].startIndex == 1 && f.transport.localReplaces[0].items.count == 2)
+        precondition(f.transport.sends.isEmpty, "A local replace must not go to a receiver")
+        _ = await f.response(f.send("replace", session: session, payload: ["items": [Fixture.item("r3")], "startIndex": 4]), error: "invalid_request")
+        precondition(f.transport.localReplaces.count == 1)
+        print("PASS This device replace")
+    }
+
     @MainActor static func phoneFetchedPlaybackCarriesGrants() async {
         let privateOrigin = "http://192.168.1.25:80"
         let lanItem: (String) -> [String: Any] = { ["id": $0, "url": "http://192.168.1.25/\($0).m3u8"] }
@@ -668,7 +720,8 @@ private final class FakeTransport: PageCastTransport {
             precondition(disclosed["name"] as? String == "receiver-one")
             precondition(disclosedId == f.pageDestinationId())
             precondition(f.coordinator.websiteDestination(for: "https://other.example")["id"] as? String != disclosedId)
-            _ = await f.response(f.send("play", payload: ["items": [Fixture.item()]]), error: "invalid_request")
+            _ = await f.response(f.send("play", payload: ["destinationId": 5, "items": [Fixture.item()]]), error: "invalid_request")
+            _ = await f.response(f.send("play", payload: ["destinationId": "", "items": [Fixture.item()]]), error: "invalid_request")
             _ = await f.response(f.send("play", payload: ["destinationId": "wrong", "items": [Fixture.item()]]), error: "receiver_changed")
             _ = await f.response(f.send("play", payload: ["destinationId": "receiver-one", "items": [Fixture.item()]]), error: "receiver_changed")
             f.transport.isConnected = false
@@ -877,6 +930,8 @@ private final class FakeTransport: PageCastTransport {
         await permissionFlow()
         await privatePermissionsAndPayloads()
         await phoneFetchedPlaybackCarriesGrants()
+        await playWithoutDestinationUsesTheCurrentOne()
+        await localSessionReplacesItsQueue()
         await demandAndSupply()
         await ownership()
         await cancellationDuringDNS()
