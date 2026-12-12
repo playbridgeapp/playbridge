@@ -520,15 +520,24 @@ class BrowserActivity : ComponentActivity() {
     }
 
     private fun dispatchLinkedOpen(
-        request: LinkedPageCastOpenRequest,
+        pending: LinkedPageCastOpenRequest,
         selectedDevice: TvDevice? = null,
     ) {
         lifecycleScope.launch {
-            if (linkedPageCastCoordinator.isOpenCancelled(request.bridgeRequestId)) return@launch
-            if (!PageCastConsentStore.isApproved(this@BrowserActivity, request.origin)) {
-                linkedPageCastCoordinator.reject(request.bridgeRequestId, "not_allowed")
+            if (linkedPageCastCoordinator.isOpenCancelled(pending.bridgeRequestId)) return@launch
+            if (!PageCastConsentStore.isApproved(this@BrowserActivity, pending.origin)) {
+                linkedPageCastCoordinator.reject(pending.bridgeRequestId, "not_allowed")
                 return@launch
             }
+            // A play() without a destination id means the destination selected right now.
+            val request = if (pending.usesCurrentDestination) {
+                val id = pagePlaybackCoordinator.destination(pending.origin).optString("id")
+                if (id.isBlank() || id == PageDestinationPrivacy.UNAVAILABLE) {
+                    linkedPageCastCoordinator.reject(pending.bridgeRequestId, "receiver_changed")
+                    return@launch
+                }
+                pending.copy(destinationId = id)
+            } else pending
             if (request.destinationId != null) {
                 val destination = pagePlaybackCoordinator.destination(request.origin)
                 if (destination.optString("id") != request.destinationId) {

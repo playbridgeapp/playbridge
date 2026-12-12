@@ -49,6 +49,8 @@ data class LinkedPageCastOpenRequest(
     val requestedPrivateOrigins: Set<String>,
     val destinationId: String? = null,
     val initialOrientation: PhonePlayerOpeningOrientation? = null,
+    /** True for a play() that named no destination; the host fills in the one selected now. */
+    val usesCurrentDestination: Boolean = false,
 ) {
     fun withPrivateOriginPermission(origins: Collection<String>): LinkedPageCastOpenRequest = copy(
         items = items.map { item ->
@@ -478,6 +480,22 @@ class LinkedPageCastCoordinator internal constructor(
         private const val SUBTITLE_URL_RULE = "subtitle url must be an http or https URL"
         private const val MAX_ITEMS = 50
         internal const val MAX_SESSION_ITEMS = 200
+
+        /** The rule an undeclared private address broke. It never names the URL or host. */
+        internal const val UNDECLARED_PRIVATE_ORIGIN_RULE =
+            "item url is on a private address; declare its origin in privateNetworkOrigins"
+
+        /**
+         * The error for an operation that cannot ask the user about [unapproved] private origins:
+         * `invalid_request` with the rule when the page did not declare one of them, otherwise
+         * `not_allowed` because the user has not approved what the page declared.
+         */
+        internal fun unapprovedPrivateOriginRejection(
+            declared: Set<String>,
+            unapproved: Set<String>,
+        ): Pair<String, String?> =
+            if (unapproved.any { it !in declared }) "invalid_request" to UNDECLARED_PRIVATE_ORIGIN_RULE
+            else "not_allowed" to null
         private const val MAX_SUBTITLES = 16
         private const val MAX_HEADERS = 16
         private const val MAX_HEADER_BYTES = 16 * 1024
@@ -508,7 +526,9 @@ class LinkedPageCastCoordinator internal constructor(
             val payload = message.optJSONObject("payload") ?: reject("payload must be an object")
             if (message.has("progressWebhook") || payload.has("progressWebhook")) reject(WEBHOOK_REJECTED)
             if (payload.toString().toByteArray().size > MAX_REQUEST_BYTES) reject("request exceeds 64 KiB")
-            val destinationId = if (message.optString("type") == "linked_play") {
+            // A missing id on play() means "the destination selected now"; a present one must be valid.
+            val destinationId = if (message.optString("type") == "linked_play" &&
+                payload.has("destinationId") && !payload.isNull("destinationId")) {
                 (payload.opt("destinationId") as? String)?.takeIf { it.isNotBlank() && it.length <= 256 }
                     ?: reject("destinationId must be 1 to 256 characters")
             } else null
@@ -549,10 +569,11 @@ class LinkedPageCastCoordinator internal constructor(
                 parseRequestedPrivateOrigins(payload) ?: reject(PRIVATE_ORIGINS_RULE),
                 destinationId,
                 initialOrientation,
+                usesCurrentDestination = message.optString("type") == "linked_play" && destinationId == null,
             )
         }
 
-        private fun parseRequestedPrivateOrigins(payload: JSONObject): Set<String>? {
+        internal fun parseRequestedPrivateOrigins(payload: JSONObject): Set<String>? {
             val values = payload.optJSONArray("privateNetworkOrigins") ?: return emptySet()
             if (values.length() > MediaNetworkPolicy.MAX_PRIVATE_ORIGINS) return null
             val origins = buildList {

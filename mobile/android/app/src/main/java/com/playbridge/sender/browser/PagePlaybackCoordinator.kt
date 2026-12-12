@@ -162,11 +162,7 @@ class PagePlaybackCoordinator(
             "linked_supply" -> scope.launch {
                 if (externalProgress != null) { reply(message, "unsupported_operation"); return@launch }
                 val payload = message.optJSONObject("payload") ?: JSONObject()
-                val origins = linked.messageRequestedPrivateOrigins(message)
-                if (origins == null || !PageCastConsentStore.isApproved(context, session.origin) ||
-                    PageCastConsentStore.unapprovedPrivateOrigins(context, session.origin, origins).isNotEmpty()) {
-                    reply(message, "not_allowed"); return@launch
-                }
+                val origins = approvedItemOrigins(message, session) ?: return@launch
                 if (active !== session) { reply(message, "session_ended"); return@launch }
                 val array = payload.optJSONArray("items") ?: JSONArray()
                 val parsed = if (array.length() == 0 && payload.optBoolean("endOfList")) emptyList()
@@ -181,9 +177,78 @@ class PagePlaybackCoordinator(
                 } else if (items == null || !PagePlayerSession.supply(session.sessionId, payload.optString("requestId"), items,
                         payload.optBoolean("endOfList"))) reply(message, "stale_request") else reply(message)
             }
+            "linked_replace", "linked_append" -> scope.launch {
+                // External receivers play one item; only This device keeps a queue here.
+                if (externalProgress != null) { reply(message, "unsupported_operation"); return@launch }
+                val payload = message.optJSONObject("payload") ?: JSONObject()
+                val replacing = type == "linked_replace"
+                val origins = approvedItemOrigins(message, session) ?: return@launch
+                if (active !== session) { reply(message, "session_ended"); return@launch }
+                val array = payload.optJSONArray("items")
+                val parsed = LinkedPageCastCoordinator.parseItems(array, origins)
+                if (parsed == null) {
+                    reply(message, "invalid_request", detail = LinkedPageCastCoordinator.itemsRejectionReason(array))
+                    return@launch
+                }
+                val startIndex = if (replacing) payload.optInt("startIndex", 0) else 0
+                if (replacing && startIndex !in parsed.indices) {
+                    reply(message, "invalid_request", detail = "startIndex is outside items"); return@launch
+                }
+                // A replace gets its own leases so the old queue's proxy routes can be released after the swap.
+                val leases = if (replacing) PageMediaLeases() else pageMediaLeases
+                val routed = if (leases == null) null else routeOrNull {
+                    parsed.map { PageMediaProxy.route(it, PageMediaProxy.LOCAL_HOST, leases) }
+                }
+                if (active !== session) { if (replacing) leases?.close(); reply(message, "session_ended"); return@launch }
+                if (routed == null) {
+                    if (replacing) leases?.close()
+                    reply(message, "playback_failed"); return@launch
+                }
+                val result = if (replacing) PagePlayerSession.replace(session.sessionId, routed, startIndex)
+                    else PagePlayerSession.append(session.sessionId, routed)
+                if (replacing) {
+                    if (result == PagePlayerSession.EditResult.OK) {
+                        val old = pageMediaLeases; pageMediaLeases = leases; old?.close()
+                    } else leases?.close()
+                }
+                replyEdit(message, result, if (replacing) "startIndex is outside items" else "item id is already in the session")
+            }
+            "linked_jump" -> {
+                val index = message.optJSONObject("payload")?.optInt("index", -1) ?: -1
+                if (externalProgress != null) reply(message, "unsupported_operation")
+                else replyEdit(message, PagePlayerSession.jump(session.sessionId, index), "index is outside items")
+            }
             else -> reply(message, "unsupported_operation")
         }
         return true
+    }
+
+    /**
+     * The private origins an edit's items need, or null after replying with why the edit cannot
+     * go ahead. Edits cannot ask the user, so every origin must already be approved.
+     */
+    private suspend fun approvedItemOrigins(message: JSONObject, session: LinkedPageCastOpenRequest): Set<String>? {
+        val origins = linked.messageRequestedPrivateOrigins(message)
+        if (origins == null) {
+            reply(message, "invalid_request", detail = LinkedPageCastCoordinator.PRIVATE_ORIGINS_RULE); return null
+        }
+        if (!PageCastConsentStore.isApproved(context, session.origin)) { reply(message, "not_allowed"); return null }
+        val unapproved = PageCastConsentStore.unapprovedPrivateOrigins(context, session.origin, origins)
+        if (unapproved.isNotEmpty()) {
+            val declared = message.optJSONObject("payload")
+                ?.let(LinkedPageCastCoordinator::parseRequestedPrivateOrigins).orEmpty()
+            val (error, detail) = LinkedPageCastCoordinator.unapprovedPrivateOriginRejection(declared, unapproved)
+            reply(message, error, detail = detail)
+            return null
+        }
+        return origins
+    }
+
+    private fun replyEdit(message: JSONObject, result: PagePlayerSession.EditResult, invalidDetail: String) = when (result) {
+        PagePlayerSession.EditResult.OK -> reply(message)
+        PagePlayerSession.EditResult.NO_SESSION -> reply(message, "session_ended")
+        PagePlayerSession.EditResult.INVALID -> reply(message, "invalid_request", detail = invalidDetail)
+        PagePlayerSession.EditResult.LIMIT -> reply(message, "resource_limit", detail = "session exceeds 200 items")
     }
 
     suspend fun open(request: LinkedPageCastOpenRequest) {
