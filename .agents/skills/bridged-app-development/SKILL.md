@@ -83,9 +83,16 @@ Rules that hosts enforce:
   `destination.id` when set. Call `choosePlaybackDestination()` (which always
   opens the picker) only when the id is `null` or the user asks to switch.
 - **Play to the chosen destination.** Pass that id to
-  `play({ destinationId, items, startIndex })`. Ids are per origin, so never
-  store or share them across sites. `this-device` is the literal id for the
-  phone itself and also needs a user gesture.
+  `play({ destinationId, items, startIndex })`, or omit `destinationId` to play
+  to whatever is selected now (`receiver_changed` if nothing is,
+  `connect_failed` if it is not connected; hosts that predate this reject a
+  missing id). Ids are per origin, so never store or share them across sites.
+  `this-device` is the literal id for the phone itself and also needs a user
+  gesture.
+- **`play()` is the one call to use.** `linkCast()` and `cast()` are
+  deprecated. The session from `play()` supports `replace()`, `append()`,
+  `jump()` and `provideItems()` on PlayBridge TV, watch parties and This device;
+  external receivers (Cast, DLNA, AirPlay) take one item and reject the rest.
 - **Check `destination.kind` before queueing.** `external` (Google Cast, DLNA,
   AirPlay) takes exactly one item; a longer `play()` fails with
   `unsupported_queue` (Android) or `unsupported_target` (iOS).
@@ -118,16 +125,22 @@ Rules that hosts enforce:
 
 A receiver refuses media on a private address (`192.168.x.x`, `10.x.x.x`,
 `172.16-31.x.x`, `.local`) unless the user approved that origin for your site.
-The page sees a failed start ("couldn't play", "TV didn't start playback"); the
-receiver's log says `local-network media permission is required`. Public HTTPS
+A page that did not declare the origin gets `invalid_request` with the message
+`item url is on a private address; declare its origin in privateNetworkOrigins`
+on the desktop browser extension. Phones add the origin themselves and ask the
+user, except for `append()`, `replace()` and `provideItems()` on an open session,
+which cannot ask. If an older host lets the request through, the page sees a
+failed start ("couldn't play", "TV didn't start playback") and the receiver's log
+says `local-network media permission is required`. The port is part of the
+origin: media on `:8889` of a site served from `:8085` is a different origin. Public HTTPS
 media is not affected. If your media API or files are on a LAN address, which
 includes the site itself when it is served from one, declare the origin on the
 call that starts the session:
 
 ```ts
-// Phone: play({ destinationId, items, privateNetworkOrigins })
-// Desktop browser, or any host: linkCast
-await api.linkCast({ items, privateNetworkOrigins: [location.origin] });
+// Any host: list the origin of the media, not just the page's own
+const origin = new URL(items[0].url).origin;
+await api.play({ items, privateNetworkOrigins: [origin] });
 ```
 
 - Bare origins only (scheme, host, port), at most 16, no `localhost`. The page's
@@ -139,7 +152,7 @@ await api.linkCast({ items, privateNetworkOrigins: [location.origin] });
 
 ### Linked sessions and queues
 
-`play()` (and the older `linkCast()`) resolves to a session:
+`play()` (and the deprecated `linkCast()`) resolves to a session:
 
 ```ts
 session.addEventListener('statechange', (e) => { /* e.detail: state, positionMs, durationMs, currentIndex */ });
@@ -167,23 +180,27 @@ session.addEventListener('ended', (e) => { /* release listeners, save final prog
 ### Desktop browsers (extension)
 
 With the PlayBridge extension and the desktop app running, a desktop browser
-gets `window.playbridge`, but with `capabilities.playback: 0`. Use
-`linkCast({ items, startIndex?, metadata?, preplay?, skipPreplay?, privateNetworkOrigins? })`
-(`startIndex` defaults to 0), which gives the same linked session as on a
-phone; `play()` and the destination calls are not usable. It asks the user for
-site consent itself when needed. A failure rejects with an `Error` whose `.code`
-is the reason (`not_allowed`, `user_gesture_required`, `invalid_request`, ...);
-a receiver that accepts the call but then can't play it does not reject. The legacy `cast(payload)`
-sends only the first item's `url`, `headers`, `title` and `contentType`, so
-it drops `startPositionMs`, `metadata` (no pre-play) and
-`privateNetworkOrigins`. See the spec's *Desktop browsers* section.
+gets `window.playbridge`. `capabilities.playback` is `1` once the extension is
+connected to the desktop app (read it when you need it, not only at load), and
+then `getPlaybackDestination()`, `choosePlaybackDestination()` and `play()` work
+as on a phone, with `play()` going to the destination chosen in the extension or
+the desktop app. It asks the user for site consent itself when needed. A failure
+rejects with an `Error` whose `.code` is the reason (`not_allowed`,
+`user_gesture_required`, `invalid_request`, ...); a receiver that accepts the
+call but then can't play it does not reject. `replace(items, startIndex,
+metadata, { privateNetworkOrigins })` and `append(items, { privateNetworkOrigins })`
+take the origins for media they add. The legacy `cast(payload)` sends only the
+first item's `url`, `headers`, `title` and `contentType`, so it drops
+`startPositionMs`, `metadata` (no pre-play) and `privateNetworkOrigins`. See the
+spec's *Desktop browsers* section.
 
 ### Older hosts
 
-Hosts without `capabilities.playback` may still offer `cast(payload)` (one-off,
+Hosts without `capabilities.playback === 1` (or `playback: 0` on a desktop
+browser that is not connected yet) may still offer `cast(payload)` (one-off,
 no progress) and `linkCast(payload)` (a linked session with
-`capabilities.linkedCast`). Keep these as separate fallbacks; don't mix them
-into the destination flow.
+`capabilities.linkedCast`). Both are deprecated; use them only as a fallback,
+and don't mix them into the destination flow.
 
 ## 4. Test
 
@@ -216,8 +233,8 @@ into the destination flow.
 - [ ] `external` destinations get one item, not a queue.
 - [ ] Media on a LAN address: `privateNetworkOrigins` is declared on the call
       that starts the session.
-- [ ] `metadata` uses `posterUrl` and `backdropUrl`; desktop browsers use
-      `linkCast`, not `cast`.
+- [ ] `metadata` uses `posterUrl` and `backdropUrl`; the page calls `play()`,
+      and `linkCast()` or `cast()` appear only as a fallback for older hosts.
 - [ ] No `progressWebhook`; `window.playbridge` is never assigned.
 - [ ] Tested on a real phone, both as a browser tab and as an installed app.
 
