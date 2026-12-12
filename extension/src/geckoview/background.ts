@@ -432,10 +432,12 @@ async function handleLinkedPageRequest(
   if (opening || operation === "replace") payload = normalizeLinkedPageCastPayload(message.payload);
   if (operation === "play") {
     const destinationId = (message.payload as Record<string, unknown>)?.destinationId;
-    if (typeof destinationId !== "string" || !destinationId || destinationId.length > 256) {
+    // No id means "the destination selected now"; the phone resolves it.
+    if (destinationId !== undefined && destinationId !== null &&
+        (typeof destinationId !== "string" || !destinationId || destinationId.length > 256)) {
       return linkedError("invalid_request", "destinationId must be 1 to 256 characters");
     }
-    if (payload) payload = { ...payload as object, destinationId };
+    if (payload && typeof destinationId === "string") payload = { ...payload as object, destinationId };
   }
   else if (operation === "append") payload = normalizeLinkedAppendPayload(message.payload);
   else if (operation === "jump") payload = normalizeLinkedJumpPayload(message.payload);

@@ -118,8 +118,13 @@ export function initDesktopPageBridge(bootEventName: string): void {
   function LinkedCastSession(sessionId: string) {
     var target = new EventTargetCtor() as any;
     target.sessionId = sessionId;
-    target.replace = function(items: any, startIndex: any, metadata: any) {
-      return request('replace', sessionId, { items: items, startIndex: startIndex || 0, metadata: metadata });
+    target.replace = function(items: any, startIndex: any, metadata: any, options: any) {
+      return request('replace', sessionId, {
+        items: items,
+        startIndex: startIndex || 0,
+        metadata: metadata,
+        privateNetworkOrigins: (options && options.privateNetworkOrigins) || []
+      });
     };
     target.append = function(items: any, options: any) {
       return request('append', sessionId, {
@@ -248,8 +253,13 @@ export function createPagePlaybackBridgeScript(options: PagePlaybackBridgeOption
       function LinkedCastSession(sessionId) {
         var target = new EventTargetCtor();
         target.sessionId = sessionId;
-        target.replace = function(items, startIndex, metadata) {
-          return request('replace', sessionId, { items: items, startIndex: startIndex || 0, metadata: metadata });
+        target.replace = function(items, startIndex, metadata, options) {
+          return request('replace', sessionId, {
+            items: items,
+            startIndex: startIndex || 0,
+            metadata: metadata,
+            privateNetworkOrigins: (options && options.privateNetworkOrigins) || []
+          });
         };
         target.append = function(items, options) {
           return request('append', sessionId, {

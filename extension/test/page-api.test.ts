@@ -70,6 +70,11 @@ import {
 } from "../src/core/page-consent";
 import { normalizeOrigin, originFromUrl } from "../src/core/page-origin";
 import {
+  UNDECLARED_PRIVATE_ORIGIN_RULE,
+  isPrivateNetworkUrl,
+  undeclaredPrivateOrigin,
+} from "../src/core/private-network";
+import {
   pageCastHasSenderOnlyFields,
   normalizeLinkedPageCastPayload,
 } from "../src/core/page-cast";
@@ -1542,4 +1547,115 @@ test("Private network origins: a linked open that needs approval fails without a
   const open = sent.find((m) => m.type === "linked_open");
   assert.ok(open, "linked_open must reach the desktop");
   assert.deepEqual(open.allowedPrivateOrigins, [lan]);
+});
+
+test("Private network detection reads the host as written and never names it in the rule", () => {
+  const privateUrls = [
+    "http://10.8.0.7:8889/v.mp4",
+    "http://172.16.0.1/v.mp4",
+    "http://172.31.255.1/v.mp4",
+    "http://192.168.1.33/v.mp4",
+    "http://100.64.0.5/v.mp4",
+    "http://169.254.1.1/v.mp4",
+    "http://nas.local/v.mp4",
+    "http://[fd00::1]/v.mp4",
+    "http://[fe80::1]/v.mp4",
+  ];
+  for (const url of privateUrls) assert.equal(isPrivateNetworkUrl(url), true, url);
+  for (const url of [
+    "https://cdn.example.com/v.mp4",
+    "http://8.8.8.8/v.mp4",
+    "http://172.32.0.1/v.mp4",
+    "http://100.128.0.1/v.mp4",
+    "not a url",
+  ]) assert.equal(isPrivateNetworkUrl(url), false, url);
+
+  const items = [{ url: "http://10.8.0.7:8889/a.mp4", subtitles: ["http://10.8.0.7:9000/a.vtt"] }];
+  assert.equal(undeclaredPrivateOrigin(items, undefined), "http://10.8.0.7:8889");
+  // Same host, different port is a different origin.
+  assert.equal(undeclaredPrivateOrigin(items, ["http://10.8.0.7:8889"]), "http://10.8.0.7:9000");
+  assert.equal(undeclaredPrivateOrigin(items, ["http://10.8.0.7:8889", "http://10.8.0.7:9000"]), undefined);
+  assert.equal(undeclaredPrivateOrigin(items, [], ["http://10.8.0.7:8889", "http://10.8.0.7:9000"]), undefined);
+  assert.equal(/10\.8|8889/.test(UNDECLARED_PRIVATE_ORIGIN_RULE), false);
+});
+
+test("play() without destinationId uses the current destination, and private media must be declared", async (t) => {
+  bridge._resetStateForTesting();
+  t.after(() => bridge._resetStateForTesting());
+  const sent: any[] = [];
+  const bridgeListeners: Array<(msg: any) => void> = [];
+  bridge._setPortForTesting({
+    postMessage: (m: any) => {
+      sent.push(m);
+      if (m.bridgeRequestId) {
+        for (const fn of bridgeListeners) fn({ type: "linked_result", bridgeRequestId: m.bridgeRequestId, ok: true, sessionId: "s-play" });
+      }
+    },
+    onMessage: { addListener: (fn: any) => bridgeListeners.push(fn) },
+    onDisconnect: { addListener: () => {} },
+  } as any);
+  const setState = (selection: Record<string, unknown>) => {
+    for (const fn of bridgeListeners) {
+      fn({ type: "state", desktopConnected: true, capabilities: { linkedPlayback: 1 }, selection, devices: [] });
+    }
+  };
+  setState({ kind: "local" });
+
+  const coord = new PageCoordinator();
+  t.after(() => coord.destroy());
+  const origin = "https://play-current.example";
+  await approveOrigin(browser.storage.local, origin);
+  const posted: any[] = [];
+  const listeners: Array<(msg: any) => void> = [];
+  (coord as any).handlePagePortConnect({
+    name: "playbridge:page-api",
+    sender: { frameId: 0, url: `${origin}/app`, tab: { id: 41, url: `${origin}/app` } },
+    postMessage: (m: any) => posted.push(m),
+    onMessage: { addListener: (fn: any) => listeners.push(fn) },
+    onDisconnect: { addListener: () => {} },
+    disconnect: () => {},
+  });
+  const request = async (id: string, payload: Record<string, unknown>) => {
+    for (const fn of listeners) {
+      await fn({ type: "linked", pageRequestId: id, operation: "play", payload, userActivation: true });
+    }
+    await new Promise((r) => setImmediate(r));
+    return posted.find((m) => m.pageRequestId === id)?.response;
+  };
+
+  const publicItem = { id: "1", url: "https://cdn.example.com/v.mp4" };
+  const accepted = await request("no-id", { items: [publicItem] });
+  assert.equal(accepted.ok, true);
+  assert.ok(sent.find((m) => m.type === "linked_play"), "linked_play must reach the desktop");
+
+  // An explicit id for another destination is still refused.
+  const stale = await request("wrong-id", { destinationId: "someone-else", items: [publicItem] });
+  assert.equal(stale.error, "destination_changed");
+
+  // A malformed id is not treated as missing.
+  const bad = await request("bad-id", { destinationId: 5, items: [publicItem] });
+  assert.equal(bad.error, "invalid_request");
+
+  // Private media on an origin the page did not declare fails up front with the rule.
+  sent.length = 0;
+  const lan = "http://10.8.0.7:8889";
+  const undeclared = await request("undeclared", { items: [{ id: "1", url: `${lan}/v.mp4` }] });
+  assert.equal(undeclared.ok, false);
+  assert.equal(undeclared.error, "invalid_request");
+  assert.equal(undeclared.message, UNDECLARED_PRIVATE_ORIGIN_RULE);
+  assert.equal(sent.some((m) => m.type === "linked_play"), false);
+
+  // Declaring it gets the usual prompt path instead of the rejection.
+  let prompts = 0;
+  coord.promptPrivateOrigins = async () => { prompts++; return true; };
+  const declared = await request("declared", { items: [{ id: "1", url: `${lan}/v.mp4` }], privateNetworkOrigins: [lan] });
+  assert.equal(declared.ok, true);
+  assert.equal(prompts, 1);
+
+  // A selected receiver that is not connected: fail with connect_failed, never send.
+  setState({ kind: "tv", id: "tv-1", name: "TV", status: "connecting" });
+  sent.length = 0;
+  const offline = await request("offline", { items: [publicItem] });
+  assert.equal(offline.error, "connect_failed");
+  assert.equal(sent.some((m) => m.type === "linked_play"), false);
 });
