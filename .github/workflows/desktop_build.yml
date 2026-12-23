@@ -70,7 +70,7 @@ jobs:
 
     - name: Set up Flutter
       if: steps.check_tag.outputs.skipped == 'false'
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
         # Pinned to an exact version so new Flutter releases do not surprise CI.
@@ -79,7 +79,7 @@ jobs:
 
     - name: Set up Rust
       if: steps.check_tag.outputs.skipped == 'false'
-      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
       with:
         toolchain: stable
         targets: x86_64-pc-windows-msvc
@@ -186,7 +186,7 @@ jobs:
 
     - name: Set up Flutter
       if: steps.check_tag.outputs.skipped == 'false'
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
         # Pinned to an exact version so new Flutter releases do not surprise CI.
@@ -195,7 +195,7 @@ jobs:
 
     - name: Set up Rust
       if: steps.check_tag.outputs.skipped == 'false'
-      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
       with:
         toolchain: stable
         targets: x86_64-unknown-linux-gnu
@@ -268,7 +268,7 @@ jobs:
 
     - name: Set up Flutter
       if: steps.check_tag.outputs.skipped == 'false'
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
         # Pinned to an exact version so new Flutter releases do not surprise CI.
@@ -277,7 +277,7 @@ jobs:
 
     - name: Set up Rust
       if: steps.check_tag.outputs.skipped == 'false'
-      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
       with:
         toolchain: stable
         targets: aarch64-apple-darwin,x86_64-apple-darwin
@@ -430,7 +430,7 @@ jobs:
         done
 
     - name: Create draft GitHub release
-      uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+      uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
       with:
         tag_name: desktop-v${{ steps.version.outputs.version }}
         name: PlayBridge Desktop v${{ steps.version.outputs.version }}

@@ -31,7 +31,7 @@ jobs:
       - name: Install protoc and swift-protobuf
         run: brew install protobuf swift-protobuf
 
-      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
+      - uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91 # v1.9.0
 
       - name: Install protoc-gen-dart
         run: dart pub global activate protoc_plugin 22.4.0
